@@ -1,0 +1,74 @@
+{
+  "id": "demo-5-questions",
+  "title": "Demo — Five Question Warm-up",
+  "course": "Study Skills & Exam Technique",
+  "description": "A tiny five-question paper for trying out the player: three multiple-choice questions and two written responses. Use it to test the timer, the navigation grid, autosave, submit warnings and self-marking without touching the bigger paper.",
+  "timeLimitMinutes": 10,
+  "attemptsAllowed": "Unlimited",
+  "instructions": "Answer every question you can, then submit. Written responses are self-marked after submission, so read the model answers honestly. Your work saves automatically in this browser.",
+  "passMarkPercent": 60,
+  "student": {
+    "name": "Practice Student",
+    "username": "practice.student@example.edu"
+  },
+  "questions": [
+    {
+      "type": "mcq",
+      "topic": "Exam strategy",
+      "points": 1,
+      "stem": "You open a 40-minute paper with 18 questions. What is the **best first move**?",
+      "options": [
+        "Start writing the longest written answer immediately",
+        "Scan the paper, estimate the time per question, and start with a question you can answer well",
+        "Read every question twice before writing anything down",
+        "Submit the paper and retake it later if the attempt is unlimited"
+      ],
+      "correctAnswer": "B",
+      "explanation": "A quick scan gives you a plan. Starting with a question you know builds momentum and protects the marks you can definitely earn. Reading everything twice can waste time; unlimited retakes do not help you rehearse under time pressure."
+    },
+    {
+      "type": "mcq",
+      "topic": "Using the player",
+      "points": 1,
+      "stem": "Which statement about the **flag** (bookmark) control is correct?",
+      "options": [
+        "Flagging a question submits its answer immediately",
+        "Flagged questions cannot be answered",
+        "A flag is a reminder for you; it does not change your answer or your score",
+        "Flags are only available on written-response questions"
+      ],
+      "correct": 2,
+      "explanation": "Flags are a personal review marker. The submit dialog reminds you that flagged questions exist, but a flag never changes an answer or earns marks by itself."
+    },
+    {
+      "type": "mcq",
+      "topic": "Command words",
+      "points": 1,
+      "stem": "A question asks you to **evaluate** a framework. What should your answer do?",
+      "options": [
+        "Make a judgement about strengths and weaknesses, supported by evidence",
+        "List every feature of the framework in the order it appears in the notes",
+        "Define the framework and stop there",
+        "Describe only the benefits and ignore the limitations"
+      ],
+      "correct": 0,
+      "explanation": "**Evaluate** asks for a supported judgement, not just description. Weigh strengths against weaknesses and make a clear conclusion. **Define** and **describe** are lower-order command words."
+    },
+    {
+      "type": "written",
+      "topic": "Time planning",
+      "points": 2,
+      "stem": "**Plan (2 marks).** In two or three sentences, explain how you would divide 40 minutes across 18 questions, leaving time to check your work.",
+      "modelAnswer": "A sensible plan gives the 15 one-mark MCQs roughly 30–45 seconds each (about 9–11 minutes), the three written responses roughly 8 minutes each (about 24 minutes), and keeps the final 5 minutes for checking names, units, unanswered items and flagged questions. The exact split matters less than writing it down and checking the clock at the halfway point.",
+      "keywords": ["minutes", "check", "written", "MCQ"]
+    },
+    {
+      "type": "written",
+      "topic": "Reflection",
+      "points": 3,
+      "stem": "**Reflect (3 marks).** Name one habit that commonly costs students marks in timed online quizzes, explain why it costs marks, and state one concrete change you will make in your next attempt.",
+      "modelAnswer": "One common habit is spending too long on a single difficult question. It costs marks because it steals time from questions the student could answer, and it can trigger rushed reading later in the paper. A concrete change is to set a personal cut-off (for example 90 seconds), flag the question, move on, and return only after the rest of the paper is complete.",
+      "keywords": ["flag", "time", "change", "marks"]
+    }
+  ]
+}

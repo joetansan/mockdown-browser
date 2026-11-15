@@ -1,0 +1,242 @@
+{
+  "id": "rais-test-1",
+  "title": "RAIS — Test 1 Mock Paper",
+  "course": "Responsible AI for Sustainability",
+  "description": "15 MCQs and 3 written-response questions covering Topics 1–4: governance, GEIT frameworks, strategic management and benefits realization.",
+  "timeLimitMinutes": 40,
+  "attemptsAllowed": "Unlimited",
+  "instructions": "When the timer reaches zero, your answers will be automatically saved and submitted. Click \"Start Quiz\" to begin.",
+  "questions": [
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "Which of the following best defines IT governance?",
+      "options": [
+        "A set of cybersecurity controls used to protect company data",
+        "The system by which the use of IT within an organisation is directed and controlled",
+        "The process of procuring and installing IT hardware and software",
+        "The department responsible for resolving technical incidents in an organisation"
+      ],
+      "correct": 1,
+      "explanation": "This is the slide definition. IT governance is about **direction and control** of IT so that it aligns with business strategy, manages risk and delivers value — not procurement, IT support, or security tooling."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "Which of the following is NOT one of the four pillars of IT governance?",
+      "options": [
+        "Strategic Management",
+        "Software Development",
+        "Benefits Realization",
+        "Resource Optimization"
+      ],
+      "correct": 1,
+      "explanation": "The four pillars are **Strategic Management, Benefits Realization, Risk Optimization and Resource Optimization**. Software development is an engineering activity, not a governance pillar. (If an option says 'Risk Management', read it as the Risk Optimization pillar.)"
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "Singapore's Code of Corporate Governance is published by:",
+      "options": [
+        "The Infocomm Media Development Authority (IMDA)",
+        "The Ministry of Digital Development and Information (MDDI)",
+        "The Monetary Authority of Singapore (MAS)",
+        "The Singapore Exchange (SGX)"
+      ],
+      "correct": 2,
+      "explanation": "The slide is explicit: the Code is **published by MAS** and outlines rules and guidelines for **publicly-listed companies**, describing the board's composition and functions and providing for accountability, transparency and confidence."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "An AI system's decision-making process cannot be explained, even by the developers who built it. Which Responsible AI principle is most directly engaged?",
+      "options": [
+        "Safety & Reliability",
+        "Transparency",
+        "Human Oversight",
+        "Fairness"
+      ],
+      "correct": 1,
+      "explanation": "**Transparency**: how AI systems work and make decisions should be **explainable and understandable**. Fairness concerns discriminatory outcomes; Human Oversight concerns human control and correctability; Safety & Reliability concerns performing as intended and failing safely."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "The three pillars of sustainability are:",
+      "options": [
+        "Environmental, ethical and financial",
+        "Environmental, social and governance",
+        "Economic, technical and regulatory",
+        "Environmental, social and economic"
+      ],
+      "correct": 3,
+      "explanation": "The three pillars of sustainability are **Environmental, Social and Economic**. The trap is 'Environmental, social and governance' — that is **ESG**, a different (reporting) framework, where the third letter is Governance, not Economic."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 2",
+      "points": 1,
+      "stem": "Which of the following is NOT one of the six key assets that enterprise governance must govern (Weill & Ross, 2004)?",
+      "options": [
+        "IP assets",
+        "Relationship assets",
+        "Human assets",
+        "Reputational assets"
+      ],
+      "correct": 3,
+      "explanation": "The six key assets are **human, financial, physical, IP, information & IT, and relationship** assets. **Reputational** assets are not one of them — the standard distractor."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 2",
+      "points": 1,
+      "stem": "ISO 38500 is specifically a standard for:",
+      "options": [
+        "Governance of IT within organisations",
+        "Quality management systems",
+        "IT service management",
+        "Information security management"
+      ],
+      "correct": 0,
+      "explanation": "**ISO 38500 = governance of IT.** Don't confuse the ISO numbers: **27001** = information security, **9000** = quality management, **20000** = IT service management, **31000** = risk management."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 2",
+      "points": 1,
+      "stem": "Which of the following is a TRIGGER EVENT (rather than a pain point) for a GEIT initiative?",
+      "options": [
+        "Outsourcing service levels not being met",
+        "Insufficient IT resources and staff with inadequate skills",
+        "New regulatory or compliance requirements",
+        "Hidden IT spending"
+      ],
+      "correct": 2,
+      "explanation": "A **trigger event** is an internal or external *event* — merger/acquisition, new CIO/CFO/CEO, external audit, new business strategy, or **new regulatory/compliance requirements**. Hidden spending, insufficient resources and missed outsourcing SLAs are all **pain points** (conditions you are already suffering)."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 3",
+      "points": 1,
+      "stem": "In COBIT's Goals Cascade, what initiates the cascade?",
+      "options": [
+        "Stakeholder drivers that influence stakeholder needs",
+        "IT department budget requests",
+        "Regulatory compliance requirements",
+        "Enterprise goals defined by the board"
+      ],
+      "correct": 0,
+      "explanation": "**Step 1 of the cascade is: stakeholder drivers influence stakeholder needs** — drivers such as strategy changes, changing business and regulatory environments, and new technologies. Enterprise goals are **step 2**, so 'enterprise goals defined by the board' is the off-by-one trap."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 3",
+      "points": 1,
+      "stem": "Which barrier to strategic alignment describes the inability of senior management to communicate business strategy to operational management?",
+      "options": [
+        "The conformance barrier",
+        "The implementation barrier",
+        "The specification barrier",
+        "The expression barrier"
+      ],
+      "correct": 3,
+      "explanation": "**Expression barrier** = senior management cannot *communicate* the strategy to operational management. **Specification barrier** = IT was not involved in strategy development, so IT and business end up with two different strategies. **Implementation barrier** = the strategy cannot be implemented because of the current IT portfolio (e.g. legacy systems)."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 3",
+      "points": 1,
+      "stem": "Which of the following best describes Agility Loop 1?",
+      "options": [
+        "Improving existing IT processes through automation",
+        "Monitoring the environment and making responsive decisions",
+        "Standardising the IT portfolio across all business units",
+        "Creating entirely new business processes and retiring obsolete ones"
+      ],
+      "correct": 1,
+      "explanation": "**Loop 1 = monitoring and deciding**: environmental monitoring plus responsive decision making. The slides note that the **most profitable opportunities** for alignment often arise from **agile responses to new or unexpected events**. Improving existing processes is Loop 2; creating new processes is Loop 3."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 4",
+      "points": 1,
+      "stem": "What is the key distinction between business benefits and intermediate benefits?",
+      "options": [
+        "Business benefits are short-term; intermediate benefits are long-term",
+        "Business benefits apply to IT; intermediate benefits apply to the business",
+        "Business benefits create value by increasing company profits; intermediate benefits do not directly create value although they benefit one or more stakeholder groups",
+        "Business benefits are always financial; intermediate benefits are always non-financial"
+      ],
+      "correct": 2,
+      "explanation": "The defining test is **value creation (profit)**, not time horizon or financial vs non-financial. An **improvement in customer service that does not contribute to increased profits** is the slide's own example of an **intermediate benefit**. Benefits realization's job is to make intermediate benefits **contribute to** business benefits."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 4",
+      "points": 1,
+      "stem": "During which phase of the full economic life cycle does an organisation achieve the expected level of performance and move the delivered capabilities into the active service portfolio?",
+      "options": [
+        "The adoption phase",
+        "The investment phase",
+        "The value creation phase",
+        "The value sustainment phase"
+      ],
+      "correct": 2,
+      "explanation": "**Value creation phase** = achieving the expected level of performance **and moving the delivered capabilities into the active service portfolio**. Investment = developing capabilities; Adoption = implementing them; Value sustainment = assuring the assets continue to create value."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 4",
+      "points": 1,
+      "stem": "In the context of portfolio management, a portfolio is best defined as:",
+      "options": [
+        "A collection of programs, projects and/or operations managed as a group to achieve strategic objectives",
+        "A financial investment portfolio managed by the CFO",
+        "A set of IT standards and policies governing project delivery",
+        "A collection of IT assets owned by the IT department"
+      ],
+      "correct": 0,
+      "explanation": "A portfolio is a collection of programs, projects and/or operations **managed as a group to achieve strategic objectives**. Critically, the components **may not necessarily be interdependent or even related** — they are grouped for strategic management, not because they are technically linked."
+    },
+    {
+      "type": "mcq",
+      "topic": "Topic 4",
+      "points": 1,
+      "stem": "At which capability maturity level (ISO 15504) is a process continuously improved to meet relevant current and projected business goals?",
+      "options": [
+        "Level 5 — Optimizing process",
+        "Level 3 — Established process",
+        "Level 2 — Managed process",
+        "Level 4 — Predictable process"
+      ],
+      "correct": 0,
+      "explanation": "The six levels are **0 Incomplete, 1 Performed, 2 Managed, 3 Established, 4 Predictable, 5 Optimizing**. Level 4 (Predictable) operates **within defined limits**; Level 5 (Optimizing) is **continuously improved** to meet current and projected business goals. Each level includes all the attributes of the levels below it."
+    },
+    {
+      "type": "written",
+      "points": 4,
+      "stem": "**(a) [2 marks]** Define IT governance and name its **four pillars**.  **(b) [2 marks]** Explain the difference between the **conformance** and **performance** dimensions of enterprise governance.",
+      "title": "IT governance and enterprise governance",
+      "modelAnswer": "**Model answer and marking guide**\n\n**(a) [2 marks]**\n\nDefinition [1]: IT governance is **the system by which the use of IT within an organisation is directed and\ncontrolled**, ensuring **alignment with business strategy, management of risk, and delivery of value**.\n\nFour pillars [1]: **Strategic Management · Benefits Realization · Risk Optimization · Resource Optimization**\n(award the mark only if all four are named correctly — no half marks; the common error is naming\n\"Software Development\" instead of one of them).\n\n**(b) [2 marks]** — this pair comes from the **IFAC report, October 2003**\n\n- **Conformance** [1]: addresses **corporate structure, roles and executive remuneration** — i.e. how the\n  company is governed, structured and held to account.\n- **Performance** [1]: focuses on **strategy and value creation**, and **enhancing efficiency through\n  managing risk appetite** — i.e. what the company actually achieves.\n\n*Common deduction:* answering \"compliance and reporting\" or \"strategy and execution\". The IFAC pair is\n**conformance and performance**."
+    },
+    {
+      "type": "written",
+      "points": 3,
+      "stem": "Name the **three barriers to strategic alignment** and explain each in one sentence.",
+      "title": "Barriers to strategic alignment",
+      "modelAnswer": "**Model answer and marking guide** — 1 mark per barrier, correctly named **and** correctly explained.\n\n1. **Expression barrier** [1] — the **inability of senior management to communicate business strategy to\n   operational management**, so strategy never reaches the people who must execute it.\n2. **Specification barrier** [1] — **lack of IT involvement in strategy development**, resulting in **IT and\n   business having two different strategies**.\n3. **Implementation barrier** [1] — **difficulty implementing the strategy because of the current IT\n   portfolio**, for example **legacy systems** that cannot support the intended direction.\n\n*Common deduction:* naming \"technical / financial / human\" or \"planning / execution / review\" — these are\nplausible but wrong. Only expression, specification and implementation count."
+    },
+    {
+      "type": "written",
+      "points": 3,
+      "stem": "**(a) [2 marks]** Name the **five phases of the full economic life cycle** of an investment program, **in order**.  **(b) [1 mark]** A government agency invests SGD 50 million in a new digital services platform. The platform is delivered on time and within budget, and all technical tests pass. Two years later, citizens are still using paper-based processes and the platform sits largely unused. **Which phase failed, and why?**",
+      "title": "Benefits realization",
+      "modelAnswer": "**Model answer and marking guide**\n\n**(a) [2 marks]** — award **2** for all five in the correct order, **1** for three or four correct in order.\n\n1. **Investment** — developing the necessary capabilities\n2. **Adoption** — implementing the capabilities\n3. **Value creation** — achieving the expected level of performance and moving the delivered capabilities\n   into the active service portfolio\n4. **Value sustainment** — assuring the assets continue to create value (may require additional investment)\n5. **Retirement** — decommissioning the resulting assets\n\n**(b) [1 mark]** — the **adoption phase** failed. The capabilities were **delivered but not implemented into\nactive use**, so **value creation never occurred** — \"delivered\" is not the same as \"realised\".\n\n*Common deduction:* answering \"investment phase\" because money was spent, or \"retirement phase\" because the\nold paper systems were not decommissioned. The investment phase succeeded (on time, on budget); retirement\ncannot be the failure when adoption never happened."
+    }
+  ]
+}
