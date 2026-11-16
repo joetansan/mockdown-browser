@@ -328,5 +328,241 @@ window.MOCKDOWN_REGISTRY = [
         "modelAnswer": "**Model answer and marking guide**\n\n**(a) [2 marks]** — award **2** for all five in the correct order, **1** for three or four correct in order.\n\n1. **Investment** — developing the necessary capabilities\n2. **Adoption** — implementing the capabilities\n3. **Value creation** — achieving the expected level of performance and moving the delivered capabilities\n   into the active service portfolio\n4. **Value sustainment** — assuring the assets continue to create value (may require additional investment)\n5. **Retirement** — decommissioning the resulting assets\n\n**(b) [1 mark]** — the **adoption phase** failed. The capabilities were **delivered but not implemented into\nactive use**, so **value creation never occurred** — \"delivered\" is not the same as \"realised\".\n\n*Common deduction:* answering \"investment phase\" because money was spent, or \"retirement phase\" because the\nold paper systems were not decommissioned. The investment phase succeeded (on time, on budget); retirement\ncannot be the failure when adoption never happened."
       }
     ]
+  },
+  {
+    "id": "rais-test-2",
+    "title": "RAIS — Test 2 Reconstruction (from the real paper)",
+    "course": "Responsible AI for Sustainability",
+    "description": "Reconstructed from a friend's sit of the Week 5 test. MCQ centred on Governance, Topic 1 and Topic 2 (Topic 2 ≈ 40% of the paper), plus the two SAQs that actually appeared: a poor logistics management scenario and RACI in COBIT.",
+    "timeLimitMinutes": 40,
+    "attemptsAllowed": "Unlimited",
+    "instructions": "When the timer reaches zero, your answers will be automatically saved and submitted. Click \"Start Quiz\" to begin.",
+    "passMarkPercent": 50,
+    "questions": [
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Which of the following best defines IT governance?",
+        "options": [
+          "The system by which the use of IT within an organisation is directed and controlled",
+          "A set of cybersecurity controls used to protect company data",
+          "The department responsible for resolving technical incidents in an organisation",
+          "The process of procuring and installing IT hardware and software"
+        ],
+        "correct": 0,
+        "explanation": "The slide definition: IT governance is the system by which the use of IT is **directed and controlled**, ensuring alignment with business strategy, management of risk and delivery of value."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Which of the following is NOT one of the four pillars of IT governance?",
+        "options": [
+          "Risk Optimization",
+          "Benefits Realization",
+          "Software Development",
+          "Strategic Management"
+        ],
+        "correct": 2,
+        "explanation": "The four pillars are **Strategic Management, Benefits Realization, Risk Optimization and Resource Optimization**. Software development is an engineering activity, not a governance pillar."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Corporate governance, IT governance and AI governance are best described as:",
+        "options": [
+          "Identical frameworks that can be used interchangeably",
+          "Sequential steps in a single overarching governance process",
+          "Independent but related models with different emphases but similar objectives",
+          "Completely unrelated disciplines with separate objectives"
+        ],
+        "correct": 2,
+        "explanation": "Each model is **independent of the other**, has **different emphasis but similar objectives**: corporate governance manages the whole corporation, IT governance manages the role of IT within it, and AI governance manages AI within IT governance."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Singapore's Code of Corporate Governance is published by:",
+        "options": [
+          "The Ministry of Digital Development and Information (MDDI)",
+          "The Monetary Authority of Singapore (MAS)",
+          "The Singapore Exchange (SGX)",
+          "The Infocomm Media Development Authority (IMDA)"
+        ],
+        "correct": 1,
+        "explanation": "The Code is **published by MAS** and outlines rules and guidelines for **publicly-listed companies**, describing the board's composition and functions and providing for accountability, transparency and confidence."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Job displacement caused by rapid AI adoption without transition planning is an example of which type of AI risk?",
+        "options": [
+          "Social and economic risk",
+          "Environmental risk",
+          "Cybersecurity risk",
+          "Algorithmic risk"
+        ],
+        "correct": 0,
+        "explanation": "The slides classify **job displacement** as a **social and economic** risk: rapid deployment without transition planning creates economic disruption and social instability for affected workers. Algorithmic risk covers bias and unfair outcomes."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 1",
+        "points": 1,
+        "stem": "Senior executives use confidential internal information to profit from trading the company's own shares. Which governance concept is most directly violated?",
+        "options": [
+          "Disclosure and transparency",
+          "Strategic alignment",
+          "Resource optimization",
+          "The equitable treatment of shareholders"
+        ],
+        "correct": 3,
+        "explanation": "Insider trading means insiders profit **at the expense of shareholders who lack that information** — that is inequitable treatment (OECD Principle III). The tempting distractor is **disclosure and transparency** (Principle V), but that concerns the company disclosing material matters to the market, not insiders trading on what has not been disclosed."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "According to ISACA, enterprise governance is best described as:",
+        "options": [
+          "The day-to-day management of IT infrastructure by the CIO and IT department",
+          "A set of responsibilities and practices exercised by the board and executive management to provide strategic direction, manage risks, and ensure resources are used responsibly",
+          "A set of IT tools used to monitor and control business processes",
+          "A compliance checklist completed annually by senior management"
+        ],
+        "correct": 1,
+        "explanation": "ISACA's definition: responsibilities and practices exercised by the **board and executive management** to (1) provide strategic direction, (2) ensure objectives are achieved, (3) ascertain risks are managed appropriately, and (4) verify resources are used responsibly."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "The two dimensions of enterprise governance identified by the International Federation of Accountants (IFAC) in 2003 are:",
+        "options": [
+          "Compliance and Reporting",
+          "Governance and Management",
+          "Conformance and Performance",
+          "Strategy and Execution"
+        ],
+        "correct": 2,
+        "explanation": "**Conformance** addresses corporate structure, roles and executive remuneration. **Performance** focuses on strategy and value creation, enhancing efficiency through managing risk appetite."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "Which of the following is NOT one of the six key assets that enterprise governance must govern (Weill & Ross, 2004)?",
+        "options": [
+          "Relationship assets",
+          "IP assets",
+          "Human assets",
+          "Reputational assets"
+        ],
+        "correct": 3,
+        "explanation": "The six key assets are **human, financial, physical, IP, information & IT, and relationship**. Reputational assets are the standard wrong option."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "Which of the following is a TRIGGER EVENT (rather than a pain point) for a GEIT initiative?",
+        "options": [
+          "New regulatory or compliance requirements",
+          "Hidden IT spending",
+          "Outsourcing service levels not being met",
+          "Insufficient IT resources and staff with inadequate skills"
+        ],
+        "correct": 0,
+        "explanation": "A **trigger event** is an internal or external *event* — merger/acquisition, a new CIO/CFO/CEO, an external audit, a new business strategy, or **new regulatory requirements**. Hidden spending, insufficient resources and missed outsourcing SLAs are all **pain points**: conditions already being suffered."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "Which of the following is NOT one of COBIT's seven components for GEIT?",
+        "options": [
+          "Financial audit procedures",
+          "Organizational structures",
+          "Processes",
+          "People, skills and competencies"
+        ],
+        "correct": 0,
+        "explanation": "The seven components are: **principles, policies and frameworks; processes; organizational structures; culture, ethics and behaviour; information; services, infrastructure and applications; people, skills and competencies.** The key to successful implementation is a **holistic** approach to their interaction."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 2",
+        "points": 1,
+        "stem": "ISO 38500 is specifically a standard for:",
+        "options": [
+          "Information security management",
+          "Quality management systems",
+          "Governance of IT within organisations",
+          "IT service management"
+        ],
+        "correct": 2,
+        "explanation": "**ISO 38500 = governance of IT.** Do not confuse the numbers: **27001** information security, **9000** quality management, **20000** IT service management, **31000** risk management, **15504** process maturity."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 3",
+        "points": 1,
+        "stem": "In COBIT's Goals Cascade, what initiates the cascade?",
+        "options": [
+          "Enterprise goals defined by the board",
+          "Regulatory compliance requirements",
+          "IT department budget requests",
+          "Stakeholder drivers that influence stakeholder needs"
+        ],
+        "correct": 3,
+        "explanation": "**Step 1: stakeholder drivers influence stakeholder needs** — drivers such as strategy changes, changing business and regulatory environments, and new technologies. Enterprise goals are **step 2**, which makes that option the classic off-by-one trap."
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 4",
+        "points": 1,
+        "stem": "The Balanced Scorecard is used in benefits realization because:",
+        "options": [
+          "It calculates the payback period of an investment",
+          "It allows for the evaluation of IT from the user's perspective",
+          "It measures process capability against six maturity levels",
+          "It replaces the need for a business case"
+        ],
+        "correct": 1,
+        "explanation": "The slide states: **“The Balanced Scorecard allows for the evaluation of IT from the user's perspective.”** The distractor about six maturity levels is the **ISO 15504 maturity model**; payback period is a separate financially-oriented technique. *(Context beyond the slide: Kaplan & Norton's Balanced Scorecard uses four perspectives — Financial, Customer, Internal business process, and Learning & growth.)*"
+      },
+      {
+        "type": "mcq",
+        "topic": "Topic 4",
+        "points": 1,
+        "stem": "At which capability maturity level (ISO 15504) is a process continuously improved to meet relevant current and projected business goals?",
+        "options": [
+          "Level 3 — Established process",
+          "Level 5 — Optimizing process",
+          "Level 4 — Predictable process",
+          "Level 2 — Managed process"
+        ],
+        "correct": 1,
+        "explanation": "The six levels are **0 Incomplete, 1 Performed, 2 Managed, 3 Established, 4 Predictable, 5 Optimizing**. Level 4 operates **within defined limits**; Level 5 is **continuously improved**."
+      },
+      {
+        "type": "written",
+        "topic": "Topic 2",
+        "points": 6,
+        "stem": "A company has poor logistics management. Give THREE (3) reasons why IT governance will help this company. (6 marks)",
+        "modelAnswer": "**6 marks = 3 reasons × 2 marks. Each reason needs the module concept named (1) plus an application to\nlogistics (1). Do not give more than three — only three are marked.**\n\n**Reason 1 — Strategic alignment [2]**\nIT governance ensures IT is **directed by and aligned to business strategy**. In a logistics business the\nsystems that matter are warehouse management, transport management and route optimisation. Without\ngovernance those are bought reactively by individual depots, so spend never attacks the real failure (late\ndeliveries, cost per drop). Governance links business objectives to IT goals through the goals cascade, so\ninvestment is prioritised on the constraints that actually matter.\n*(1 for \"strategic alignment\" / alignment of IT with business objectives; 1 for applying it to the\nlogistics problem.)*\n\n**Reason 2 — Benefits realization [2]**\nGovernance ensures IT-enabled investments **achieve the promised benefits and deliver business value** —\nnot merely that the system was delivered on time and within budget. It manages the investment through the\n**full economic life cycle**, especially the **adoption phase**, so the new dispatch system is actually\nused by warehouse and delivery staff instead of sitting idle while paper processes continue. It also\nensures the return is **sufficient to merit the resources expended**.\n\n**Reason 3 — Risk optimization [2]**\nGovernance identifies and mitigates IT risk **before it becomes a crisis**. For a logistics operation that\nmeans loss of shipment records, a warehouse system outage halting dispatch, failure to meet customs or\nregulatory requirements, and **outsourcing/3PL service levels not being met** — each of which stops\ndeliveries. Controls and continuity planning **limit the impact** when something does fail.\n\n**Alternative reasons that also score (use instead of any of the above) —**\n**Resource optimization**: removes duplicated or overlapping logistics systems across depots, curbs\n**hidden IT spending** and prevents wastage, so the same budget buys more capability.\n**Accountability / RACI**: assigns clear ownership of logistics IT decisions and outcomes, so a failed\ncutover has a named owner instead of being blamed on \"everybody\".\n\n*Note: IT governance does **not** promise that problems never occur. It promises a **better position to\naddress and react to problems, with reduced risk and limited impact** — worth a line if the question\nasks you to justify the claim.*\n"
+      },
+      {
+        "type": "written",
+        "topic": "Topic 2",
+        "points": 4,
+        "stem": "With reference to COBIT, explain what a RACI chart is. Then explain how poorly defined roles affect IT governance. (4 marks)",
+        "modelAnswer": "**Part A — What a RACI chart is in COBIT [2]**\n\n**RACI = Responsible, Accountable, Consulted, Informed** [1].\nIn COBIT, a RACI chart shows **the assignment of the various governance responsibilities to the various\nroles in the organisation**, linking a **process** (or practice/activity) to each role [1]. Effective\ngovernance depends on **comprehensive allocation of responsibilities to provide end-to-end coverage of\nall governance activities** — every activity needs a clear Accountable owner and at least one\nResponsible party, with consultation and information flows defined.\n\n**Part B — How poorly defined roles affect IT governance [2]**\n\n- **Gaps and overlaps.** Activities fall between roles or get done twice. This is the point of the\n  *Responsibility Poem*: \"Everybody was sure that Somebody would do it. Anybody could have done it, but\n  Nobody did it.\" With no explicit allocation, **nobody is answerable** when the control fails. [1]\n- **Accountability and decision rights collapse.** No single accountable owner means decisions stall or\n  get escalated endlessly, IT decisions are taken without authority or duplicated, and blame is shifted\n  rather than resolved. **Transparency of who decided what is lost.** [1]\n- **Consequent effect on IT governance overall:** controls become **untestable** — auditors cannot\n  trace who approved what — leading to audit findings and compliance failures. Governance exists on\n  paper but is not operable, and **risk cannot be owned**, so it cannot be managed.\n\n*Marking note: award Part B marks for any two distinct, well-explained consequences. \"Nobody is\naccountable\" alone is worth 1; it needs the effect on governance (audit, risk ownership, decision\nrights, transparency) to earn the second.*\n"
+      }
+    ]
   }
 ];
