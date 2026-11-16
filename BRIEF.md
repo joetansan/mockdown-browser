@@ -1,10 +1,10 @@
 # BRIEF — "Mockdown Browser"
 
 You are building a **single-page, offline, dependency-free quiz application** that faithfully
-reproduces the look and feel of the **NYP Brightspace (D2L Brightspace) quiz experience**, so a
+reproduces the look and feel of the **layout of a typical learning-management-system quiz experience**, so a
 student can rehearse under test-like conditions.
 
-Working directory is `C:\Users\Tansan\Desktop\Hermes\Mockdown Browser`. **Build everything here.**
+Working directory is `the project folder`. **Build everything here.**
 Do not modify or delete anything outside it. **Do not run any `git` commands** — the human handles
 version control.
 
@@ -12,20 +12,20 @@ version control.
 
 ## 1. Reference material (READ THESE FIRST — they are the ground truth)
 
-All under `C:\Users\Tansan\Downloads\quiz html\`:
+All under `the reference screenshots folder\`:
 
 | File | What it is |
 |---|---|
 | `before-quiz.html` | The **"before quiz"** state — Quiz Summary / start page. Fully rendered. |
-| `Quizzes - 26S2-IT2525_IT2130 - CYBER FORENSIC TECHNOLOGIES & PROCESS - Nanyang Polytechnic_files\quiz_attempt_page_auto.html` | The **"during quiz"** state. **612 KB, the real thing.** 25 questions (20 MCQ + 5 written response), 40-minute timer. This is your primary visual reference. |
+| `Quizzes - quiz_attempt_page.html` | The **"during quiz"** state. **612 KB, the real thing.** 25 questions (20 MCQ + 5 written response), 40-minute timer. This is your primary visual reference. |
 | `..._files\quiz_attempt_info_auto.html` | The **Quiz Info** side panel: "Question Navigation — Page 1: 1…25" and "Quiz Information". |
 | `results.html` + `results_files\` | The **"results"** state. The HTML is a near-empty shell, but the CSS and icons are real: `score_display_control.css`, `quiz_submissions_attempt.css`, `Quizzes.Main.submissionCompleteCheckIcon.svg`. |
-| `after-press-submit-button.html` | The **"submit pressed"** state. Also a near-empty shell — infer the dialog from D2L conventions (see §3.3). |
+| `after-press-submit-button.html` | The **"submit pressed"** state. Also a near-empty shell — infer the dialog from common LMS conventions (see §3.3). |
 
 **CSS to mine for exact tokens** (all in the `_files` folders):
 `quiz_attempt_page.css`, `quiz_attempt_top.css`, `quiz_attempt_save.css`, `question_collection.css`,
 `quiz_start_frame.css`, `score_display_control.css`, `quiz_submissions_attempt.css`,
-`bsi.css`, `D2L.LP.Web.Core.css`.
+`reference-base.css`, `reference-components.css`.
 
 **Icons/SVGs available to copy:** `QuestionCollection.Main.radioChecked.svg`,
 `QuestionCollection.Main.radioUnchecked.svg`, `QuestionCollection.Main.infRightAnswer.gif`,
@@ -33,22 +33,22 @@ All under `C:\Users\Tansan\Downloads\quiz html\`:
 
 Notes already established (verify, don't just trust):
 - Font stack is **"BC Sans"** (not installed on this machine) → fall back to **"Segoe UI"**, system-ui.
-- Accent colours: `#006fbf` (D2L primary blue), `#004489` (dark blue), surfaces `#f1f1f1`, `#e6eff2`, `#f8f8f8`; text `#333333`; muted `#666666`/`#999999`; borders `#cccccc`/`#e7e7e7`.
+- Accent colours: `#006fbf` (the reference LMS primary blue), `#004489` (dark blue), surfaces `#f1f1f1`, `#e6eff2`, `#f8f8f8`; text `#333333`; muted `#666666`/`#999999`; borders `#cccccc`/`#e7e7e7`.
 - Question column **`max-width: 740px`**, centred.
-- The original page uses `--d2l-legacy-page-padding` (30px at desktop).
-- Answer rows use a hover shade (`d2l-rowshadeonhover`).
+- The original page uses `--reference-legacy-page-padding` (30px at desktop).
+- Answer rows use a hover shade (`reference-rowshadeonhover`).
 
-Open the originals in a browser (the CSS sits beside `quiz_attempt_page_auto.html`, so `./*.css`
+Open the originals in a browser (the CSS sits beside `quiz_attempt_page.html`, so `./*.css`
 resolves) and screenshot them at **1280×800** so you have a visual target.
 
 ---
 
 ## 2. What to build
 
-**Name:** *Mockdown Browser* — a parody of "Respondus LockDown Browser".
+**Name:** *Mockdown Browser* — a small fictional course player.
 **Tagline:** "Mock exams, locked down."
 Present it as a small, honest study tool. Include a one-line disclaimer in the footer that it is an
-unofficial practice tool and not affiliated with Respondus or D2L.
+unofficial practice tool and not affiliated with a lockdown-browser product or the reference LMS.
 
 ### 2.1 File layout (keep it flat and small)
 
@@ -59,7 +59,7 @@ Mockdown Browser/
 │   ├── app.css
 │   └── app.js
 ├── quizzes/
-│   ├── rais-test-1.json      <- ALREADY EXISTS, do not overwrite
+│   ├── personal-study.json      <- ALREADY EXISTS, do not overwrite
 │   └── registry.js           <- you generate this (see §4.3)
 ├── tools/
 │   └── build-registry.mjs    <- zero-dependency node script
@@ -92,11 +92,11 @@ Mirror `before-quiz.html`:
 - `<h1>`: `Summary - <quiz title>`
 - **Description** section (the quiz's `description`)
 - **Quiz Details** table with these rows, labels in a left column, values right:
-  - `Current User` → `TAN YAW CHOR STU-SIT (username: 241027E@mymail.nyp.edu.sg)` — **make this configurable** via a `student` field on the quiz, defaulting to a neutral placeholder.
+  - `Current User` → `TEST TESTYMCFACE STU-TST (username: 251234A@test.edu.sg)` — **make this configurable** via a `student` field on the quiz, defaulting to a neutral placeholder.
   - `Time Limit` → `<n> minutes`
   - `Attempts` → `Allowed - <attemptsAllowed>, Completed - <n>`
   - `Instructions` → the `instructions` string
-- A primary **"Start Quiz!"** button (D2L blue, rounded, white text).
+- A primary **"Start Quiz!"** button (primary blue, rounded, white text).
 - If a previous attempt exists in `localStorage`, show a **"Resume attempt"** button and a
   **"View last result"** link instead of forcing a restart.
 
@@ -104,7 +104,7 @@ Mirror `before-quiz.html`:
 
 Layout, top to bottom:
 
-1. **Sticky top bar** (D2L blue/dark): quiz title on the left; on the right a **countdown timer**
+1. **Sticky top bar** (primary blue/dark): quiz title on the left; on the right a **countdown timer**
    in `mm:ss` that turns amber under 5:00 and red under 1:00. Timer must be **monotonic against
    wall-clock time** (`Date.now()` delta from the stored start), not a decrementing counter that
    drifts when a tab is backgrounded.
@@ -135,11 +135,11 @@ running (it is a test — the clock does not pause).
 
 ### 3.3 Submit confirmation (`#/quiz/:id/submit`)
 
-A modal dialog over a dimmed attempt page, in D2L's style:
+A modal dialog over a dimmed attempt page, in the reference's style:
 
 - Title: **Submit Quiz?**
 - Body: `You have answered X of Y questions.` followed by, if X < Y,
-  `Unanswered questions will be marked as incomplete.` (word it in D2L's neutral tone).
+  `Unanswered questions will be marked as incomplete.` (word it in the reference's neutral tone).
 - If there are **flagged/bookmarked** questions, mention them too (see §5 optional).
 - Buttons: **Submit Quiz** (primary) and **Cancel** (secondary). `Esc` cancels, `Enter` confirms.
 - Focus must be trapped in the dialog while open.
@@ -169,17 +169,17 @@ A modal dialog over a dimmed attempt page, in D2L's style:
 
 ```jsonc
 {
-  "id": "rais-test-1",                 // slug, unique
-  "title": "RAIS — Test 1 Mock Paper",
-  "course": "Responsible AI for Sustainability",
+  "id": "sample-paper",                 // slug, unique
+  "title": "26S2-DEM101 — Sample Paper",
+  "course": "Sample Studies",
   "description": "…",
   "timeLimitMinutes": 40,
   "attemptsAllowed": "Unlimited",      // or "1", "3"
   "instructions": "…",
   "passMarkPercent": 50,               // optional, default 50
   "student": {                          // optional; sensible default if absent
-    "name": "TAN YAW CHOR STU-SIT",
-    "username": "241027E@mymail.nyp.edu.sg"
+    "name": "TEST TESTYMCFACE STU-TST",
+    "username": "251234A@test.edu.sg"
   },
   "questions": [
     {
@@ -256,7 +256,7 @@ time limit, best previous score if any.
 
 1. Build all files above.
 2. **Regenerate** `quizzes/registry.js` with your script and confirm the library page lists
-   `RAIS — Test 1 Mock Paper` (18 questions, 25 points, 40 min).
+   `26S2-DEM101 — Sample Paper` (18 questions, 25 points, 40 min).
 3. **Seed a second demo quiz yourself** — a tiny `quizzes/demo-5-questions.json` with 3 MCQ + 2
    written, so the multi-quiz library is visibly exercised. Generate its registry entry too.
 4. **Screenshot every state at 1280×800** into `screenshots/`:
@@ -264,7 +264,7 @@ time limit, best previous score if any.
    `05-results.png`, `06-during-quiz-mobile.png` (at 420×800).
    Use the `pi-playwright` extension if available; if it is genuinely unavailable, say so in your
    final message rather than pretending.
-5. **Screenshot the original** `quiz_attempt_page_auto.html` at 1280×800 to
+5. **Screenshot the original** `quiz_attempt_page.html` at 1280×800 to
    `screenshots/reference-original-attempt.png` and **compare it against your `03` side by side.**
    Iterate on spacing, weights, colours and borders until a reader would call them the same design.
 6. **Write `README.md`**: what it is, how to run it, the JSON schema (copy of §4.1), how to add a

@@ -1,0 +1,48 @@
+{
+  // Mockdown Institute course catalogue. Every course, code and name here is
+  // fictional. JSONC is allowed: comments, trailing commas and a BOM are fine.
+  "courses": [
+    {
+      "id": "dem101",
+      "code": "26S2-DEM101",
+      "name": "INTRODUCTION TO SAMPLE STUDIES",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#3b6ea5 0%,#1d3f63 100%)"
+    },
+    {
+      "id": "dem202",
+      "code": "26S2-DEM202",
+      "name": "PRACTICE AND ASSESSMENT",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#4f7d63 0%,#244736 100%)"
+    },
+    {
+      "id": "gen303",
+      "code": "26S2-GEN303",
+      "name": "GENERIC COURSE THREE",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#8a6242 0%,#4a3021 100%)"
+    },
+    {
+      "id": "gen404",
+      "code": "26S2-GEN404",
+      "name": "ANOTHER SAMPLE MODULE",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#6b5b95 0%,#372d54 100%)"
+    },
+    {
+      "id": "dem505",
+      "code": "26S2-DEM505",
+      "name": "SAMPLE ASSESSMENT LAB",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#4b6b8a 0%,#23394d 100%)"
+    },
+    {
+      "id": "gen606",
+      "code": "26S2-GEN606",
+      "name": "DIAGNOSTIC PRACTICE",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#7a5a72 0%,#3e2b3a 100%)"
+    },
+  ]
+}

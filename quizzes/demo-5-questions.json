@@ -2,14 +2,16 @@
   "id": "demo-5-questions",
   "title": "Demo — Five Question Warm-up",
   "course": "Study Skills & Exam Technique",
+  "courseId": "dem505",
   "description": "A tiny five-question paper for trying out the player: three multiple-choice questions and two written responses. Use it to test the timer, the navigation grid, autosave, submit warnings and self-marking without touching the bigger paper.",
   "timeLimitMinutes": 10,
   "attemptsAllowed": "Unlimited",
   "instructions": "Answer every question you can, then submit. Written responses are self-marked after submission, so read the model answers honestly. Your work saves automatically in this browser.",
   "passMarkPercent": 60,
+  "randomize": { "questions": true, "written": true, "options": true },
   "student": {
-    "name": "Practice Student",
-    "username": "practice.student@example.edu"
+    "name": "TEST TESTYMCFACE STU-TST",
+    "username": "251234A@test.edu.sg"
   },
   "questions": [
     {

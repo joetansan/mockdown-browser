@@ -1,0 +1,44 @@
+{
+  "id": "diagnostics-test-1-for-v0.1.0-alpha",
+  "title": "DIAG — Test 1 (v0.1.0-alpha)",
+  "course": "Diagnostics",
+  "courseId": "gen606",
+  "description": "…",
+  "timeLimitMinutes": 1.2,
+  "attemptsAllowed": "Unlimited",
+  "instructions": "…",
+  "passMarkPercent": 50,             
+  "shuffle": true,                    // shorthand: all three flags on
+  "student": {
+    "name": "TEST TESTYMCFACE STU-TST",
+    "username": "251234A@test.edu.sg"
+  },
+  "questions": [
+    {
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "Is this **Question 1**?",
+      "options": ["Choice Index 0", "correct answer", "Choice Index 2", "choice index 3"],
+      "correct": 1,
+      "explanation": "Explain McExplainFace 1"
+    },
+	{
+      "type": "mcq",
+      "topic": "Topic 1",
+      "points": 1,
+      "stem": "Is this **Question 2**?",
+      "options": ["Correct Answer", "Choice idx 1", "Choice idx 2", "Choice idx 3"],
+      "correct": 0,
+      "explanation": "Explain McExplainFace 2"
+    },
+    {
+      "type": "written",
+      "topic": "Topic 4",
+      "points": 4,
+      "stem": "**(a) [2 marks]** What is a Shiba Inu?",
+      "modelAnswer": "…",
+      "keywords": ["shiba", "inu"]
+    }
+  ]
+}

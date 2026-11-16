@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Mockdown Browser — a tiny, offline Brightspace-style quiz player.
-   Plain ES2020. No dependencies, no fetch(), no build step.
+   Mockdown Browser — an offline Mockdown Institute course shell and quiz player.
+   Plain ES2020. No dependencies, no fetch(), no build step for the app itself.
    ========================================================================== */
 (function () {
   "use strict";
@@ -11,7 +11,7 @@
     attempt: function (id) { return "mockdown.attempt.v1." + id; },
     history: function (id) { return "mockdown.history.v1." + id; }
   };
-  var DEFAULT_STUDENT = { name: "Student", username: "student@example.edu" };
+  var DEFAULT_STUDENT = { name: "TEST TESTYMCFACE STU-TST", username: "251234A@test.edu.sg" };
   var SAVE_DELAY = 400;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -21,7 +21,10 @@
   var ICONS = {
     brand: icon("brand", 24), check: icon("check"), dash: icon("dash"),
     close: icon("close"), info: icon("info"), bookmark: icon("bookmark"),
-    radio: icon("radio"), cross: icon("cross")
+    radio: icon("radio"), cross: icon("cross"),
+    grid: icon("grid"), chat: icon("chat"), bell: icon("bell"),
+    more: icon("more"), gear: icon("gear"), chevronDown: icon("chevron-down"),
+    chevronRight: icon("chevron-right")
   };
 
   var app = $("app");
@@ -32,6 +35,7 @@
   var state = {
     route: null,
     quiz: null,
+    course: null,
     attempt: null,
     resultEntry: null,
     timerHandle: null,
@@ -40,8 +44,51 @@
     saveStatus: "notsaved",
     infoOpen: true,
     finishing: false,
-    importErrors: []
+    importErrors: [],
+    courseNavCleanup: null
   };
+
+  var SEED_ANNOUNCEMENTS = [
+    {
+      title: "Welcome to the sample module",
+      author: "A. LECTURER STF-TST",
+      date: "12 November 2026 3:22 PM",
+      body: "The module guide and the first practice set are available under Assessment → Quizzes. Work through them in any order; each attempt is saved in this browser."
+    },
+    {
+      title: "Week 4 clinic moved online",
+      author: "A. LECTURER STF-TST",
+      date: "5 November 2026 9:05 AM",
+      body: "The Thursday clinic will run as an online session this week. Bring one question you found difficult and one idea you want to test."
+    },
+    {
+      title: "Practice paper now open",
+      author: "B. TUTOR STF-TST",
+      date: "29 October 2026 2:40 PM",
+      body: "A short practice paper is available. It is self-marked after submission and can be attempted as many times as you like while it is open."
+    },
+    {
+      title: "Reading list updated",
+      author: "A. LECTURER STF-TST",
+      date: "21 October 2026 11:18 AM",
+      body: "Two optional readings have been added to the revision checklist. They are not assessed, but they give useful context for the written questions."
+    },
+    {
+      title: "Check your device clock before a timed attempt",
+      author: "B. TUTOR STF-TST",
+      date: "14 October 2026 4:02 PM",
+      body: "The countdown uses your device clock and keeps running if you change tabs. Check the time before you start, and submit before the limit is reached."
+    }
+  ];
+
+  var SEED_CONTENT = [
+    { label: "Module Overview", percent: 0, indent: 0 },
+    { label: "Lecture", percent: 100, indent: 1 },
+    { label: "Practical Labs", percent: 71, indent: 1 },
+    { label: "Assessment Brief", percent: 67, indent: 0 },
+    { label: "Revision Checklist", percent: 60, indent: 0 },
+    { label: "Exam Technique Clinic", percent: 56, indent: 0 }
+  ];
 
   /* ---------- Small helpers ---------- */
   function escapeHtml(value) {
@@ -136,6 +183,36 @@
   function attemptHash(id) { return quizHash(id) + "/attempt"; }
   function submitHash(id) { return quizHash(id) + "/submit"; }
   function resultsHash(id) { return quizHash(id) + "/results"; }
+  function courseHash(id) { return "#/course/" + encodeURIComponent(id); }
+  function courseQuizzesHash(id) { return courseHash(id) + "/quizzes"; }
+
+  function totalSeconds(minutes) {
+    var value = Number(minutes);
+    return Number.isFinite(value) && value > 0 ? Math.max(1, Math.round(value * 60)) : 0;
+  }
+
+  function formatClock(seconds) {
+    var whole = Math.max(0, Math.round(Number(seconds) || 0));
+    var minutes = Math.floor(whole / 60);
+    var secs = whole % 60;
+    return String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+  }
+
+  function timeLimitText(minutes) {
+    var value = Number(minutes);
+    if (!Number.isFinite(value) || value <= 0) return "No time limit";
+    var seconds = totalSeconds(value);
+    if (Math.abs(value - Math.round(value)) < 0.0001) {
+      var whole = Math.round(value);
+      return whole + " " + plural(whole, "minute", "minutes");
+    }
+    var mins = Math.floor(seconds / 60);
+    var secs = seconds % 60;
+    var clockParts = [];
+    if (mins) clockParts.push(mins + " " + plural(mins, "minute", "minutes"));
+    if (secs) clockParts.push(secs + " " + plural(secs, "second", "seconds"));
+    return value + " minutes (" + clockParts.join(" ") + ")";
+  }
 
   function go(hash) {
     if (location.hash === hash) render();
@@ -169,6 +246,7 @@
     var quiz = Object.assign({}, raw);
     quiz.questions = Array.isArray(raw.questions) ? raw.questions.map(normalizeQuestion) : [];
     quiz.passMarkPercent = typeof raw.passMarkPercent === "number" ? raw.passMarkPercent : 50;
+    if (typeof raw.courseId === "string" && raw.courseId.trim()) quiz.courseId = raw.courseId.trim();
     quiz.student = raw.student && typeof raw.student === "object"
       ? {
           name: typeof raw.student.name === "string" && raw.student.name.trim() ? raw.student.name : DEFAULT_STUDENT.name,
@@ -196,6 +274,23 @@
     }
     if (typeof quiz.attemptsAllowed !== "string" || !quiz.attemptsAllowed.trim()) {
       problems.push("attemptsAllowed must be a non-empty string such as \"Unlimited\" or \"3\".");
+    }
+    if (quiz.courseId !== undefined && (typeof quiz.courseId !== "string" || !quiz.courseId.trim())) {
+      problems.push("courseId must be a non-empty string when present.");
+    }
+    if (quiz.shuffle !== undefined && typeof quiz.shuffle !== "boolean") {
+      problems.push("shuffle must be true or false when present.");
+    }
+    if (quiz.randomize !== undefined) {
+      if (!quiz.randomize || typeof quiz.randomize !== "object" || Array.isArray(quiz.randomize)) {
+        problems.push("randomize must be an object with questions / written / options booleans when present.");
+      } else {
+        ["questions", "written", "options"].forEach(function (flag) {
+          if (quiz.randomize[flag] !== undefined && typeof quiz.randomize[flag] !== "boolean") {
+            problems.push("randomize." + flag + " must be true or false when present.");
+          }
+        });
+      }
     }
     if (!Number.isFinite(quiz.passMarkPercent) || quiz.passMarkPercent < 0 || quiz.passMarkPercent > 100) {
       problems.push("passMarkPercent must be a number between 0 and 100.");
@@ -318,6 +413,230 @@
     }, 0);
   }
 
+  /* ---------- Course catalogue ---------- */
+  function builtInCourses() {
+    return Array.isArray(window.MOCKDOWN_COURSES) ? window.MOCKDOWN_COURSES : [];
+  }
+
+  function normalizeCourse(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (typeof raw.id !== "string" || !raw.id.trim()) return null;
+    var code = typeof raw.code === "string" && raw.code.trim() ? raw.code.trim() : raw.id.trim();
+    var name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : code;
+    return {
+      id: raw.id.trim(),
+      code: code,
+      name: name,
+      term: typeof raw.term === "string" && raw.term.trim() ? raw.term.trim() : "",
+      thumbnail: typeof raw.thumbnail === "string" && raw.thumbnail.trim()
+        ? raw.thumbnail.trim()
+        : "linear-gradient(135deg,#3b6ea5,#1d3f63)",
+      auto: raw.auto === true
+    };
+  }
+
+  function practiceCourse() {
+    return {
+      id: "practice",
+      code: "PRACTICE",
+      name: "Practice",
+      term: "Local",
+      thumbnail: "linear-gradient(135deg,#5c6b73 0%,#2c363c 100%)",
+      auto: true
+    };
+  }
+
+  function resolveCourseForQuiz(quiz, catalog) {
+    if (!quiz) return null;
+    var wantedId = typeof quiz.courseId === "string" ? quiz.courseId.trim().toLowerCase() : "";
+    if (wantedId) {
+      var byId = catalog.find(function (course) { return course.id.toLowerCase() === wantedId; });
+      if (byId) return byId;
+    }
+    var label = typeof quiz.course === "string" ? quiz.course.trim().toLowerCase() : "";
+    if (label) {
+      var byLabel = catalog.find(function (course) {
+        return course.name.toLowerCase() === label ||
+          course.code.toLowerCase() === label ||
+          course.id.toLowerCase() === label ||
+          (course.code + " - " + course.name).toLowerCase() === label;
+      });
+      if (byLabel) return byLabel;
+    }
+    return null;
+  }
+
+  function courseCatalog() {
+    var seen = {};
+    var catalog = [];
+    builtInCourses().forEach(function (raw) {
+      var course = normalizeCourse(raw);
+      if (!course || seen[course.id.toLowerCase()]) return;
+      seen[course.id.toLowerCase()] = true;
+      catalog.push(course);
+    });
+    var orphan = libraryEntries().some(function (entry) {
+      return entry.quiz && !resolveCourseForQuiz(entry.quiz, catalog);
+    });
+    if (orphan && !seen.practice) catalog.push(practiceCourse());
+    return catalog;
+  }
+
+  function findCourse(id) {
+    var wanted = String(id || "").trim().toLowerCase();
+    return courseCatalog().find(function (course) {
+      return course.id.toLowerCase() === wanted;
+    }) || null;
+  }
+
+  function courseForQuiz(quiz) {
+    var catalog = courseCatalog();
+    return resolveCourseForQuiz(quiz, catalog) || catalog.find(function (course) {
+      return course.auto;
+    }) || practiceCourse();
+  }
+
+  function quizzesForCourse(courseId) {
+    var wanted = String(courseId || "").trim().toLowerCase();
+    return libraryEntries().filter(function (entry) {
+      var course = courseForQuiz(entry.quiz);
+      return course.id.toLowerCase() === wanted;
+    });
+  }
+
+  function courseTitle(course) {
+    return course.code + " - " + course.name;
+  }
+
+  function attemptsDisplay(quiz) {
+    var label = attemptsLabel(quiz).trim();
+    if (/^(unlimited|no limit|∞)$/i.test(label)) return "Unlimited";
+    if (Number.isFinite(Number(label))) return String(Number(label));
+    return label;
+  }
+
+  function attemptsUsed(quiz) {
+    return readHistory(quiz.id).length;
+  }
+
+  /* ---------- Per-attempt randomisation layout ----------
+     A layout holds display orders only. Answers stay keyed by the original
+     question index and the original option index, so marking is unaffected by
+     either shuffle and a refresh can always recreate exactly what was seen. */
+  function randomizeFlags(quiz) {
+    var flags = { questions: false, written: false, options: false };
+    if (!quiz) return flags;
+    if (quiz.shuffle === true) {
+      flags.questions = true;
+      flags.written = true;
+      flags.options = true;
+    }
+    var settings = quiz.randomize;
+    if (settings && typeof settings === "object" && !Array.isArray(settings)) {
+      ["questions", "written", "options"].forEach(function (flag) {
+        if (settings[flag] === true) flags[flag] = true;
+      });
+    }
+    return flags;
+  }
+
+  function hasRandomize(quiz) {
+    var flags = randomizeFlags(quiz);
+    return flags.questions || flags.written || flags.options;
+  }
+
+  function shuffleList(list) {
+    for (var i = list.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var swap = list[i];
+      list[i] = list[j];
+      list[j] = swap;
+    }
+    return list;
+  }
+
+  function identityOrder(count) {
+    var order = [];
+    for (var i = 0; i < count; i += 1) order.push(i);
+    return order;
+  }
+
+  function isPermutation(order, count) {
+    if (!Array.isArray(order) || order.length !== count) return false;
+    var seen = {};
+    for (var i = 0; i < order.length; i += 1) {
+      var value = order[i];
+      if (!Number.isInteger(value) || value < 0 || value >= count || seen[value]) return false;
+      seen[value] = true;
+    }
+    return true;
+  }
+
+  function buildLayout(quiz) {
+    var flags = randomizeFlags(quiz);
+    var mcq = [];
+    var written = [];
+    quiz.questions.forEach(function (question, index) {
+      if (question && question.type === "written") written.push(index);
+      else mcq.push(index);
+    });
+    if (flags.questions) shuffleList(mcq);
+    if (flags.written) shuffleList(written);
+    var optionOrder = {};
+    quiz.questions.forEach(function (question, index) {
+      var count = question && Array.isArray(question.options) ? question.options.length : 0;
+      optionOrder[String(index)] = identityOrder(count);
+    });
+    if (flags.options) {
+      quiz.questions.forEach(function (question, index) {
+        if (!question || question.type !== "mcq" || !Array.isArray(question.options)) return;
+        shuffleList(optionOrder[String(index)]);
+      });
+    }
+    return { questionOrder: mcq.concat(written), optionOrder: optionOrder };
+  }
+
+  /* Validate a stored layout against the current quiz without ever re-rolling
+     it. A missing layout belongs to a phase-1 attempt and means original order. */
+  function ensureLayout(quiz, entry) {
+    if (!quiz || !entry) return entry;
+    var existing = entry.layout && typeof entry.layout === "object" ? entry.layout : null;
+    var order = existing && existing.questionOrder;
+    if (!isPermutation(order, quiz.questions.length)) order = identityOrder(quiz.questions.length);
+    var optionOrder = {};
+    quiz.questions.forEach(function (question, index) {
+      var count = question && Array.isArray(question.options) ? question.options.length : 0;
+      var stored = existing && existing.optionOrder ? existing.optionOrder[String(index)] : null;
+      optionOrder[String(index)] = isPermutation(stored, count) ? stored.slice() : identityOrder(count);
+    });
+    entry.layout = { questionOrder: order.slice(), optionOrder: optionOrder };
+    return entry;
+  }
+
+  function paperOrder(quiz, entry) {
+    ensureLayout(quiz, entry);
+    return entry.layout.questionOrder;
+  }
+
+  function paperQuestion(quiz, entry, displayIndex) {
+    var order = paperOrder(quiz, entry);
+    var originalIndex = order[displayIndex];
+    if (!Number.isInteger(originalIndex) || !quiz.questions[originalIndex]) return null;
+    return {
+      question: quiz.questions[originalIndex],
+      originalIndex: originalIndex,
+      number: displayIndex + 1
+    };
+  }
+
+  function optionOrderFor(quiz, entry, originalIndex) {
+    ensureLayout(quiz, entry);
+    var question = quiz.questions[originalIndex];
+    var count = question && Array.isArray(question.options) ? question.options.length : 0;
+    var order = entry.layout.optionOrder[String(originalIndex)];
+    return isPermutation(order, count) ? order : identityOrder(count);
+  }
+
   /* ---------- Attempt storage ---------- */
   function sanitizeAttempt(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Number.isFinite(Number(raw.startedAt))) return null;
@@ -333,6 +652,7 @@
     if (raw.answers && typeof raw.answers === "object") attempt.answers = raw.answers;
     if (raw.selfMarks && typeof raw.selfMarks === "object") attempt.selfMarks = raw.selfMarks;
     if (raw.flagged && typeof raw.flagged === "object") attempt.flagged = raw.flagged;
+    if (raw.layout && typeof raw.layout === "object") attempt.layout = raw.layout;
     return attempt;
   }
 
@@ -359,7 +679,8 @@
       selfMarks: {},
       flagged: {},
       currentIndex: 0,
-      lastSavedAt: now
+      lastSavedAt: now,
+      layout: buildLayout(quiz)
     };
     persistAttempt(quiz.id, attempt);
     return attempt;
@@ -378,6 +699,7 @@
         answers: entry.answers && typeof entry.answers === "object" ? entry.answers : {},
         selfMarks: entry.selfMarks && typeof entry.selfMarks === "object" ? entry.selfMarks : {},
         flagged: entry.flagged && typeof entry.flagged === "object" ? entry.flagged : {},
+        layout: entry.layout && typeof entry.layout === "object" ? entry.layout : null,
         autoSubmitted: entry.autoSubmitted === true
       };
     });
@@ -449,19 +771,187 @@
   }
 
   /* ---------- Shared markup ---------- */
-  function siteHeader() {
-    return '<header class="app-header">' +
-      '<div class="app-header-inner">' +
-        '<a class="brand" href="#/" aria-label="Mockdown Browser home">' +
-          '<span class="brand-mark">' + ICONS.brand + '</span>' +
-          '<span class="brand-text"><span class="brand-name">Mockdown Browser</span>' +
-          '<span class="brand-tagline">Mock exams, locked down.</span></span>' +
-        '</a>' +
-        '<nav class="header-nav" aria-label="Primary">' +
-          '<a href="#/"' + (state.route && state.route.name === "library" ? ' aria-current="page"' : '') + '>Quiz library</a>' +
-        '</nav>' +
+  function siteHeader(course) {
+    var title = course
+      ? '<span class="header-course-title" title="' + escapeHtml(courseTitle(course)) + '">' +
+        escapeHtml(courseTitle(course)) + '</span>'
+      : "";
+    return '<header class="site-header">' +
+      '<div class="site-header-inner">' +
+        '<a class="wordmark" href="#/" aria-label="Mockdown Institute home">' +
+          '<span class="wordmark-main">MOCKDOWN</span>' +
+          '<span class="wordmark-rule" aria-hidden="true"></span>' +
+          '<span class="wordmark-secondary">INSTITUTE</span>' +
+        '</a>' + title +
+        '<div class="header-right">' +
+          '<span class="header-icon" aria-hidden="true">' + ICONS.grid + '</span>' +
+          '<span class="header-icon" aria-hidden="true">' + ICONS.chat + '</span>' +
+          '<span class="header-icon header-bell" aria-hidden="true">' + ICONS.bell +
+            '<span class="bell-dot"></span></span>' +
+          '<span class="header-icon header-extra" aria-hidden="true">' + ICONS.more + '</span>' +
+          '<span class="header-avatar" aria-hidden="true">TT</span>' +
+          '<span class="header-name">TEST TESTYMCFACE STU-TST</span>' +
+          '<span class="header-icon header-extra" aria-hidden="true">' + ICONS.gear + '</span>' +
+        '</div>' +
       '</div>' +
     '</header>';
+  }
+
+  function secondaryNav() {
+    return '<nav class="secondary-nav" aria-label="Institute">' +
+      '<div class="secondary-nav-inner">' +
+        '<span class="secondary-link">Resources ' + ICONS.chevronDown + '</span>' +
+        '<span class="secondary-link">Go to Portal</span>' +
+        '<a class="secondary-link" href="#/" aria-current="page">Courses</a>' +
+        '<span class="secondary-link">Module Evaluation ' + ICONS.chevronDown + '</span>' +
+      '</div>' +
+    '</nav>';
+  }
+
+  function courseMenuItemsHtml(items) {
+    return items.map(function (item) {
+      if (item.href) {
+        return '<a class="menu-item" role="menuitem" href="' + item.href + '">' + escapeHtml(item.label) + '</a>';
+      }
+      return '<span class="menu-item is-disabled" role="menuitem" aria-disabled="true">' +
+        escapeHtml(item.label) + '</span>';
+    }).join("");
+  }
+
+  function courseNav(course) {
+    var quizzesHref = courseQuizzesHash(course.id);
+    var menus = [
+      { id: "my-class", label: "My Class", items: [
+        { label: "Classlist" }, { label: "Groups" }, { label: "Attendance" }
+      ] },
+      { id: "assessment", label: "Assessment", items: [
+        { label: "Assignments" }, { label: "Awards" }, { label: "Grades" },
+        { label: "Quizzes", href: quizzesHref }, { label: "Video Assignments" }
+      ] },
+      { id: "communication", label: "Communication", items: [
+        { label: "Announcements" }, { label: "Discussions" }, { label: "Email" }
+      ] },
+      { id: "course-tools", label: "Course Tools", items: [
+        { label: "Course Admin" }, { label: "Groups" }, { label: "Rubrics" }
+      ] },
+      { id: "analytics", label: "Analytics", items: [
+        { label: "Course Overview" }, { label: "Progress" }, { label: "Quiz Results" }
+      ] }
+    ];
+
+    var menuHtml = menus.map(function (menu) {
+      var triggerId = "course-menu-" + menu.id + "-button";
+      var panelId = "course-menu-" + menu.id;
+      var zoom = menu.id === "analytics" ? '<span class="course-tab is-inert">Zoom</span>' : "";
+      return zoom + '<div class="nav-menu" data-course-menu>' +
+        '<button class="course-tab" type="button" id="' + triggerId + '" aria-expanded="false" ' +
+          'aria-haspopup="true" aria-controls="' + panelId + '">' + escapeHtml(menu.label) +
+          ICONS.chevronDown + '</button>' +
+        '<div class="course-dropdown" id="' + panelId + '" role="menu" aria-labelledby="' + triggerId + '">' +
+          '<span class="drop-notch" aria-hidden="true"></span>' +
+          courseMenuItemsHtml(menu.items) +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    return '<nav class="course-nav" aria-label="Course">' +
+      '<div class="course-nav-inner">' +
+        '<span class="course-tab is-inert">Content</span>' +
+        menuHtml +
+      '</div>' +
+    '</nav>';
+  }
+
+  function setupCourseNav() {
+    var root = document.querySelector(".course-nav");
+    if (!root) return;
+    var menus = Array.prototype.slice.call(root.querySelectorAll("[data-course-menu]"));
+    var closeTimer = null;
+
+    function closeMenu(wrapper, restoreFocus) {
+      var trigger = wrapper.querySelector(".course-tab");
+      wrapper.classList.remove("is-open");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+      if (restoreFocus && trigger) trigger.focus();
+    }
+
+    function closeAll(except) {
+      menus.forEach(function (wrapper) {
+        if (wrapper !== except) closeMenu(wrapper, false);
+      });
+    }
+
+    function openMenu(wrapper) {
+      if (closeTimer) { window.clearTimeout(closeTimer); closeTimer = null; }
+      closeAll(wrapper);
+      wrapper.classList.add("is-open");
+      var trigger = wrapper.querySelector(".course-tab");
+      if (trigger) trigger.setAttribute("aria-expanded", "true");
+    }
+
+    function onDocumentClick(event) {
+      if (!root.contains(event.target)) closeAll(null);
+    }
+
+    menus.forEach(function (wrapper) {
+      var trigger = wrapper.querySelector(".course-tab");
+      if (!trigger) return;
+
+      wrapper.addEventListener("mouseenter", function () { openMenu(wrapper); });
+      wrapper.addEventListener("mouseleave", function () {
+        if (closeTimer) window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(function () {
+          closeTimer = null;
+          if (!wrapper.contains(document.activeElement)) closeMenu(wrapper, false);
+        }, 120);
+      });
+      wrapper.addEventListener("focusin", function () { openMenu(wrapper); });
+      wrapper.addEventListener("focusout", function (event) {
+        if (event.relatedTarget && wrapper.contains(event.relatedTarget)) return;
+        window.setTimeout(function () {
+          if (!wrapper.contains(document.activeElement)) closeMenu(wrapper, false);
+        }, 0);
+      });
+      trigger.addEventListener("click", function (event) {
+        event.preventDefault();
+        if (wrapper.classList.contains("is-open")) closeMenu(wrapper, false);
+        else openMenu(wrapper);
+      });
+      trigger.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          openMenu(wrapper);
+          var first = wrapper.querySelector('[role="menuitem"]:not([aria-disabled="true"]), a[role="menuitem"]');
+          if (first) first.focus();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          closeMenu(wrapper, true);
+        }
+      });
+      wrapper.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeMenu(wrapper, true);
+        }
+      });
+    });
+
+    document.addEventListener("click", onDocumentClick);
+    root.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        var open = menus.find(function (wrapper) { return wrapper.classList.contains("is-open"); });
+        if (open) { event.preventDefault(); closeMenu(open, true); }
+      }
+    });
+
+    root.querySelectorAll(".menu-item[href]").forEach(function (link) {
+      link.addEventListener("click", function () { closeAll(null); });
+    });
+
+    state.courseNavCleanup = function () {
+      document.removeEventListener("click", onDocumentClick);
+      if (closeTimer) { window.clearTimeout(closeTimer); closeTimer = null; }
+    };
   }
 
   function breadcrumbs(items) {
@@ -495,11 +985,17 @@
   function parseRoute() {
     var raw = location.hash && location.hash.charAt(0) === "#" ? location.hash.slice(1) : "";
     var path = raw.replace(/^\/+|\/+$/g, "");
-    if (!path) return { name: "library" };
+    if (!path) return { name: "courses" };
     var parts = path.split("/");
-    if (parts[0] !== "quiz" || !parts[1]) return { name: "notfound" };
     var id;
-    try { id = decodeURIComponent(parts[1]); } catch (error) { id = parts[1]; }
+    try { id = decodeURIComponent(parts[1] || ""); } catch (error) { id = parts[1] || ""; }
+
+    if (parts[0] === "course" && parts[1]) {
+      if (parts.length === 2) return { name: "course", id: id };
+      if (parts.length === 3 && parts[2] === "quizzes") return { name: "courseQuizzes", id: id };
+      return { name: "notfound" };
+    }
+    if (parts[0] !== "quiz" || !parts[1]) return { name: "notfound" };
     var tail = parts[2] || "";
     if (parts.length > 3) return { name: "notfound" };
     if (!tail) return { name: "before", id: id };
@@ -512,15 +1008,22 @@
   function render() {
     stopTimer();
     flushPendingSave();
+    if (state.courseNavCleanup) {
+      state.courseNavCleanup();
+      state.courseNavCleanup = null;
+    }
     document.body.classList.remove("modal-open");
     state.quiz = null;
+    state.course = null;
     state.attempt = null;
     state.resultEntry = null;
     state.finishing = false;
     state.saveStatus = "notsaved";
     state.route = parseRoute();
     try {
-      if (state.route.name === "library") renderLibrary();
+      if (state.route.name === "courses") renderCourses();
+      else if (state.route.name === "course") renderCourseHome(state.route.id);
+      else if (state.route.name === "courseQuizzes") renderQuizList(state.route.id);
       else if (state.route.name === "before") renderBeforeQuiz(state.route.id);
       else if (state.route.name === "attempt") renderAttempt(state.route.id, false);
       else if (state.route.name === "submit") renderAttempt(state.route.id, true);
@@ -534,95 +1037,210 @@
     window.scrollTo(0, 0);
   }
 
-  /* ---------- Library ---------- */
-  function renderLibrary() {
-    document.title = "Quiz library — Mockdown Browser";
-    var entries = libraryContext();
-    var cards = entries.map(function (entry) {
-      return quizCardHtml(entry);
-    }).join("");
-    var importHtml = renderImportErrors();
-    var empty = entries.length === 0
-      ? '<div class="empty-library"><p>No quizzes have been added yet.</p>' +
-        '<button class="btn secondary" id="load-quiz-empty">Load a quiz file…</button></div>'
-      : '<div class="quiz-grid">' + cards + '</div>';
+  /* ---------- Courses home ---------- */
+  function courseCardHtml(course) {
+    return '<a class="course-card" href="' + courseHash(course.id) + '" ' +
+      'aria-label="' + escapeHtml(courseTitle(course)) + '">' +
+      '<span class="course-thumb" style="background:' + escapeHtml(course.thumbnail) + '"></span>' +
+      '<span class="course-title-bar">' + escapeHtml(course.code + " - " + course.name) + '</span>' +
+    '</a>';
+  }
 
-    app.innerHTML = siteHeader() +
-      '<main id="main" class="library-page" tabindex="-1">' +
-        '<section class="library-hero" aria-labelledby="library-title">' +
-          '<p class="eyebrow">Offline quiz rehearsal</p>' +
-          '<h1 id="library-title">Mock exams, locked down.</h1>' +
-          '<p class="lede">Rehearse Brightspace-style quizzes in a quiet, local player. ' +
-            'Answers autosave, the clock keeps running, and nothing leaves this browser.</p>' +
-          '<div class="hero-actions">' +
-            '<button class="btn on-blue" id="load-quiz">Load a quiz file…</button>' +
-            '<span class="drop-hint">…or drop a <strong>.json</strong> file anywhere on this window.</span>' +
-          '</div>' +
+  function importedQuizzesHtml() {
+    var custom = customQuizzes();
+    if (!custom.length) return "";
+    return '<div class="imported-quizzes">' +
+      '<p>Imported quizzes</p><ul>' + custom.map(function (quiz) {
+        var title = quiz && typeof quiz.title === "string" ? quiz.title : (quiz && quiz.id) || "Untitled";
+        var id = quiz && typeof quiz.id === "string" ? quiz.id : "";
+        return '<li><span>' + escapeHtml(title) + '</span>' +
+          (id ? '<button type="button" class="imported-remove" data-remove-quiz="' + escapeHtml(id) +
+            '" aria-label="Remove ' + escapeHtml(title) + ' from this browser">×</button>' : "") +
+          '</li>';
+      }).join("") + '</ul></div>';
+  }
+
+  function renderCourses() {
+    document.title = "Courses — Mockdown Institute";
+    var courses = courseCatalog();
+    var cards = courses.map(courseCardHtml).join("");
+    var filters = ["All", "ShortCourses", "PEM", "26S2", "26S1", "25S2", "25S1"]
+      .map(function (label) {
+        var active = label === "26S2";
+        return '<span class="course-filter' + (active ? " is-active" : "") + '"' +
+          (active ? ' aria-current="true"' : ' aria-disabled="true"') + '>' + label + '</span>';
+      }).join("") + '<span class="course-filter-arrow" aria-hidden="true">›</span>';
+
+    app.innerHTML = siteHeader(null) + secondaryNav() +
+      '<main id="main" class="courses-page" tabindex="-1">' +
+        '<section class="courses-hero" aria-labelledby="school-title">' +
+          '<div class="hero-copy"><h1 id="school-title">SCHOOL OF APPLIED COMPUTING</h1></div>' +
         '</section>' +
-        importHtml +
-        '<div class="section-head"><h2>Available quizzes</h2><span>' +
-          entries.length + " " + plural(entries.length, "quiz", "quizzes") + '</span></div>' +
-        empty +
+        '<div class="courses-body">' +
+          '<section class="courses-list" aria-labelledby="my-courses-title">' +
+            renderImportErrors() +
+            '<h2 id="my-courses-title">My Courses</h2>' +
+            '<div class="course-filter-bar" aria-label="Course filters">' + filters + '</div>' +
+            '<div class="course-grid">' + cards + '</div>' +
+          '</section>' +
+          '<aside class="courses-side" aria-label="Course news and help">' +
+            '<section class="widget-card">' +
+              '<div class="widget-head"><h2>Announcements</h2>' + ICONS.chevronDown + '</div>' +
+              '<div class="widget-body"><div class="widget-empty">There are no announcements to display.</div></div>' +
+            '</section>' +
+            '<section class="widget-card">' +
+              '<div class="widget-head"><h2>Attendance for e-Lecture</h2>' + ICONS.chevronDown + '</div>' +
+              '<div class="widget-body"><div class="attendance-callout">Dear Learner, During the scheduled ' +
+                'e-Lecture, you are required to click on the module to go through all the e-Lecture learning ' +
+                'content and activities. Attendance will be automatically marked if you access your e-Lecture ' +
+                'during the scheduled e-Lecture week.</div></div>' +
+            '</section>' +
+            '<section class="widget-card">' +
+              '<div class="widget-head"><h2>Getting Started with Mockdown</h2>' + ICONS.chevronDown + '</div>' +
+              '<div class="widget-body"><p>Open a course tile, choose <strong>Assessment → Quizzes</strong>, ' +
+                'then select a quiz to see its summary. Everything runs offline in this browser.</p>' +
+                '<button class="widget-link" type="button" id="load-quiz">Load a quiz file…</button>' +
+                importedQuizzesHtml() +
+              '</div>' +
+            '</section>' +
+          '</aside>' +
+        '</div>' +
       '</main>';
 
     var loadButton = $("load-quiz");
     if (loadButton) loadButton.addEventListener("click", openFilePicker);
-    var emptyLoadButton = $("load-quiz-empty");
-    if (emptyLoadButton) emptyLoadButton.addEventListener("click", openFilePicker);
     var dismiss = $("dismiss-import-errors");
     if (dismiss) dismiss.addEventListener("click", function () {
       state.importErrors = [];
-      renderLibrary();
+      renderCourses();
     });
     app.querySelectorAll("[data-remove-quiz]").forEach(function (button) {
       button.addEventListener("click", function () { removeCustomQuiz(button.getAttribute("data-remove-quiz")); });
     });
   }
 
-  function quizCardHtml(entry) {
-    var quiz = entry.quiz;
-    var problems = entry.problems || [];
-    var id = quiz && quiz.id;
-    var title = quiz && typeof quiz.title === "string" ? quiz.title : "Untitled quiz";
-    var course = quiz && typeof quiz.course === "string" ? quiz.course : "Uncategorised";
-    var description = quiz && typeof quiz.description === "string" ? quiz.description : "";
-    var questionCount = quiz && Array.isArray(quiz.questions) ? quiz.questions.length : 0;
-    var points = quiz && Array.isArray(quiz.questions) ? questionPoints(quiz) : 0;
-    var time = quiz && Number.isFinite(quiz.timeLimitMinutes) ? quiz.timeLimitMinutes + " min" : "— min";
-    var best = problems.length ? null : bestResult(quiz);
-    var bestHtml = best
-      ? '<span class="best-score">Best: ' + formatPoints(best.earned) + " / " + formatPoints(best.max) +
-        " (" + Math.round(best.percent) + "%)</span>"
-      : '<span class="best-score none">Not attempted yet</span>';
-    var remove = entry.custom && typeof id === "string"
-      ? '<button class="card-remove" type="button" data-remove-quiz="' + escapeHtml(id) + '" aria-label="Remove ' +
-        escapeHtml(title) + ' from the library" title="Remove from library">×</button>'
-      : '<span class="pill blue">' + (problems.length ? "Needs fixing" : "Built in") + '</span>';
-
-    var openLink = problems.length || typeof id !== "string"
-      ? ""
-      : '<a class="btn secondary" href="' + quizHash(id) + '">Open quiz</a>';
-    var cardProblems = problems.length
-      ? '<ul class="card-problems">' + problems.slice(0, 4).map(function (problem) {
-          return "<li>" + escapeHtml(problem) + "</li>";
-        }).join("") + (problems.length > 4 ? "<li>…and " + (problems.length - 4) + " more.</li>" : "") + "</ul>"
-      : '<p class="card-desc">' + escapeHtml(description) + '</p>';
-
-    return '<article class="quiz-card' + (problems.length ? " invalid" : "") + '">' +
-      '<div class="card-top"><span class="pill">' + escapeHtml(time) + '</span>' + remove + '</div>' +
-      '<p class="card-course">' + escapeHtml(course) + '</p>' +
-      '<h3>' + (openLink ? '<a href="' + quizHash(id) + '">' + escapeHtml(title) + '</a>' : escapeHtml(title)) + '</h3>' +
-      cardProblems +
-      '<div class="card-meta">' +
-        '<span class="pill">' + questionCount + " " + plural(questionCount, "question", "questions") + '</span>' +
-        '<span class="pill">' + formatPoints(points) + " points</span>" +
-        '<span class="pill">' + escapeHtml(attemptsLabel(quiz)) + " " +
-          plural(attemptsLimit(quiz), "attempt", "attempts") + '</span>' +
-      '</div>' +
-      '<div class="card-footer">' + openLink + bestHtml + '</div>' +
+  /* ---------- Course home ---------- */
+  function announcementHtml(course, item) {
+    return '<article class="announcement">' +
+      '<h3><a href="' + courseHash(course.id) + '">' + escapeHtml(item.title) + '</a></h3>' +
+      '<p class="announcement-meta">' + escapeHtml(item.author) + ' posted on ' + escapeHtml(item.date) + '</p>' +
+      '<p class="announcement-body">' + escapeHtml(item.body) + '</p>' +
     '</article>';
   }
 
+  function progressRingHtml(percent) {
+    var radius = 8;
+    var circumference = 2 * Math.PI * radius;
+    var filled = (Math.max(0, Math.min(100, percent)) / 100) * circumference;
+    return '<span class="progress-ring-wrap" role="img" aria-label="' + percent + '% complete">' +
+      '<svg class="progress-ring" viewBox="0 0 20 20" aria-hidden="true">' +
+        '<circle class="ring-track" cx="10" cy="10" r="' + radius + '"></circle>' +
+        '<circle class="ring-fill" cx="10" cy="10" r="' + radius + '" ' +
+          'stroke-dasharray="' + filled.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
+      '</svg></span>';
+  }
+
+  function contentNavigatorHtml(course) {
+    var quizzesHref = courseQuizzesHash(course.id);
+    return SEED_CONTENT.map(function (row) {
+      return '<a class="content-nav-row' + (row.indent ? " is-child" : "") + '" href="' + quizzesHref + '">' +
+        '<span class="content-nav-name">' + escapeHtml(row.label) + '</span>' +
+        '<span class="content-nav-end">' + progressRingHtml(row.percent) +
+          '<span class="content-chevron" aria-hidden="true">' + ICONS.chevronRight + '</span></span>' +
+      '</a>';
+    }).join("");
+  }
+
+  function renderCourseHome(courseId) {
+    var course = findCourse(courseId);
+    if (!course) return renderNotFound();
+    document.title = courseTitle(course) + " — Mockdown Institute";
+    app.innerHTML = siteHeader(course) + courseNav(course) +
+      '<main id="main" class="course-home" tabindex="-1">' +
+        '<h1 class="sr-only">' + escapeHtml(courseTitle(course)) + '</h1>' +
+        '<div class="course-columns">' +
+          '<section class="panel announcements-card" aria-labelledby="announcements-title">' +
+            '<div class="panel-head"><h2 id="announcements-title">Announcements</h2></div>' +
+            '<div class="announcement-list">' + SEED_ANNOUNCEMENTS.map(function (item) {
+              return announcementHtml(course, item);
+            }).join("") + '</div>' +
+            '<div class="panel-foot"><a href="' + courseHash(course.id) + '">Show All Announcements</a></div>' +
+          '</section>' +
+          '<aside class="panel content-nav-card" aria-labelledby="content-nav-title">' +
+            '<div class="panel-head"><h2 id="content-nav-title">Content Navigator</h2></div>' +
+            '<div class="content-nav-list">' + contentNavigatorHtml(course) + '</div>' +
+          '</aside>' +
+        '</div>' +
+      '</main>';
+    setupCourseNav();
+  }
+
+  /* ---------- Quiz list ---------- */
+  function quizListStatusHtml(entry, future) {
+    if (future) {
+      return '<span class="quiz-due">' + escapeHtml(future.due) + '</span>' +
+        '<span class="quiz-availability">' + escapeHtml(future.available) + '</span>';
+    }
+    return '<span class="quiz-feedback">Feedback: On Attempt</span>';
+  }
+
+  function quizSectionHtml(title, rows, emptyMessage) {
+    return '<section class="quiz-section">' +
+      '<div class="quiz-section-band">' + escapeHtml(title) + '</div>' +
+      (rows.length
+        ? '<table class="quiz-table">' +
+            '<thead><tr><th scope="col">Quiz</th><th scope="col">Evaluation Status</th>' +
+            '<th scope="col">Attempts</th></tr></thead>' +
+            '<tbody>' + rows.map(function (row) {
+              return '<tr>' +
+                '<td class="quiz-cell-title">' + row.titleHtml + '</td>' +
+                '<td class="quiz-cell-status">' + row.statusHtml + '</td>' +
+                '<td class="quiz-cell-attempts">' + escapeHtml(row.attempts) + '</td>' +
+              '</tr>';
+            }).join("") + '</tbody>' +
+          '</table>'
+        : '<p class="quiz-empty">' + escapeHtml(emptyMessage || "There are no quizzes for this course.") + '</p>') +
+    '</section>';
+  }
+
+  function renderQuizList(courseId) {
+    var course = findCourse(courseId);
+    if (!course) return renderNotFound();
+    document.title = "Quiz List — " + courseTitle(course);
+    var entries = quizzesForCourse(course.id);
+    var currentEntries = entries.filter(function (entry) { return attemptsUsed(entry.quiz) > 0; });
+    if (!currentEntries.length) currentEntries = entries;
+    var currentRows = currentEntries.map(function (entry) {
+      var quiz = entry.quiz;
+      return {
+        titleHtml: '<a class="quiz-title-link" href="' + quizHash(quiz.id) + '">' + escapeHtml(quiz.title) + '</a>',
+        statusHtml: quizListStatusHtml(entry, null),
+        attempts: attemptsUsed(quiz) + " / " + attemptsDisplay(quiz)
+      };
+    });
+    var futureRows = entries.length ? [{
+      titleHtml: '<span class="quiz-title-future" aria-disabled="true">Sample Final Assessment</span>',
+      statusHtml: quizListStatusHtml(null, {
+        due: "Due on 29 November 2026 11:59 PM",
+        available: "Available on 22 November 2026 12:01 AM until 29 November 2026 11:59 PM"
+      }),
+      attempts: "0 / 1"
+    }] : [];
+
+    app.innerHTML = siteHeader(course) + courseNav(course) +
+      '<main id="main" class="quiz-list-page" tabindex="-1">' +
+        '<div class="quiz-list-inner">' +
+          '<h1>Quiz List</h1>' +
+          (entries.length
+            ? quizSectionHtml("Current Quizzes", currentRows) +
+              quizSectionHtml("Future Quizzes", futureRows)
+            : '<p class="quiz-empty">There are no quizzes for this course.</p>') +
+        '</div>' +
+      '</main>';
+    setupCourseNav();
+  }
+
+  /* ---------- Import report ---------- */
   function renderImportErrors() {
     if (!state.importErrors.length) return "";
     return '<section class="import-errors" id="import-errors" role="alert" aria-labelledby="import-title">' +
@@ -644,8 +1262,9 @@
     writeJson(LS.custom, custom.filter(function (quiz) { return !quiz || quiz.id !== id; }));
     removeAttempt(id);
     try { localStorage.removeItem(LS.history(id)); } catch (error) { /* ignore */ }
-    toast("Removed “" + (found.title || id) + "” from your library.");
-    renderLibrary();
+    toast("Removed “" + (found.title || id) + "” from this browser.");
+    if (state.route && state.route.name === "courses") renderCourses();
+    else go("#/");
   }
 
   /* ---------- File import ---------- */
@@ -669,11 +1288,14 @@
       return readFileText(file).then(function (read) {
         if (!read.ok) return { name: file.name, quizzes: [], problems: [read.error] };
         try {
-          var parsed = JSON.parse(read.text);
+          if (!window.MockdownJSONC || typeof window.MockdownJSONC.parse !== "function") {
+            throw new Error("The shared JSONC parser did not load.");
+          }
+          var parsed = window.MockdownJSONC.parse(read.text);
           var list = Array.isArray(parsed) ? parsed : [parsed];
           return { name: file.name, quizzes: list.map(normalizeQuiz), problems: [] };
         } catch (error) {
-          return { name: file.name, quizzes: [], problems: ["Invalid JSON: " + error.message] };
+          return { name: file.name, quizzes: [], problems: [error && error.message ? error.message : "Invalid JSON."] };
         }
       });
     });
@@ -694,7 +1316,7 @@
           var problems = validateQuiz(quiz);
           if (!problems.length && quiz && typeof quiz.id === "string") {
             if (existing.indexOf(quiz.id) !== -1 || custom.some(function (item) { return item.id === quiz.id; })) {
-              problems.push("A quiz with id \"" + quiz.id + "\" is already in the library.");
+              problems.push("A quiz with id \"" + quiz.id + "\" is already loaded in this browser.");
             }
           }
           if (problems.length) {
@@ -711,13 +1333,13 @@
       if (added.length) writeJson(LS.custom, custom);
       state.importErrors = failures;
       if (added.length) {
-        toast("Added " + added.length + " " + plural(added.length, "quiz", "quizzes") + " to your library.", "success");
+        toast("Added " + added.length + " " + plural(added.length, "quiz", "quizzes") + " to this browser.", "success");
       }
       if (failures.length) {
-        toast("Some quiz files could not be added — see the report in the library.", "error", 5200);
+        toast("Some quiz files could not be added — see the report on the courses page.", "error", 5200);
       }
       flushPendingSave();
-      if (state.route && state.route.name === "library") renderLibrary();
+      if (state.route && state.route.name === "courses") renderCourses();
       else go("#/");
     });
   }
@@ -729,6 +1351,8 @@
     var quiz = entry.quiz;
     var problems = entry.problems || validateQuiz(quiz);
     if (problems.length) return renderInvalidQuiz(quiz, problems);
+    var course = courseForQuiz(quiz);
+    state.course = course;
 
     document.title = "Summary - " + quiz.title + " — Mockdown Browser";
     var history = readHistory(quiz.id);
@@ -738,6 +1362,9 @@
     var student = quiz.student || DEFAULT_STUDENT;
     var description = quiz.description ? renderMarkdown(quiz.description) : '<p class="review-note">No description supplied.</p>';
     var instructions = quiz.instructions ? renderMarkdown(quiz.instructions) : '<span class="review-note">No instructions supplied.</span>';
+    var shuffleNote = hasRandomize(quiz)
+      ? '<p class="shuffle-note">Questions and options may be shuffled for each attempt. The order is fixed once an attempt starts.</p>'
+      : "";
     var startControls = "";
 
     if (active) {
@@ -761,17 +1388,22 @@
       startControls += '<span class="action-note">Completed attempts: <strong>' + history.length + '</strong>.</span>';
     }
 
-    app.innerHTML = siteHeader() +
+    app.innerHTML = siteHeader(course) + courseNav(course) +
       '<main id="main" class="pre-quiz" tabindex="-1">' +
-        breadcrumbs([{ label: "Quiz List", href: "#/" }, { label: "Summary" }]) +
+        breadcrumbs([
+          { label: "Courses", href: "#/" },
+          { label: course.code, href: courseHash(course.id) },
+          { label: "Quiz List", href: courseQuizzesHash(course.id) },
+          { label: "Summary" }
+        ]) +
         '<h1>Summary - ' + escapeHtml(quiz.title) + '</h1>' +
         '<h2>Description</h2>' +
-        '<div class="prose">' + description + '</div>' +
+        '<div class="prose">' + description + '</div>' + shuffleNote +
         '<h2>Quiz Details</h2>' +
         '<table class="details-table"><tbody>' +
           '<tr><th scope="row">Current User</th><td><span class="student-line">' + escapeHtml(student.name) +
             '</span><span class="student-username">(username: ' + escapeHtml(student.username) + ')</span></td></tr>' +
-          '<tr><th scope="row">Time Limit</th><td>' + quiz.timeLimitMinutes + " minutes</td></tr>" +
+          '<tr><th scope="row">Time Limit</th><td>' + escapeHtml(timeLimitText(quiz.timeLimitMinutes)) + '</td></tr>' +
           '<tr><th scope="row">Attempts</th><td>Allowed - ' + escapeHtml(attemptsLabel(quiz)) +
             ', Completed - ' + history.length + '</td></tr>' +
           '<tr><th scope="row">Instructions</th><td>' + instructions + '</td></tr>' +
@@ -779,6 +1411,7 @@
         '<div class="pre-quiz-actions">' + startControls + '</div>' +
       '</main>';
 
+    setupCourseNav();
     var start = $("start-quiz");
     if (start) start.addEventListener("click", function () {
       var existing = readAttempt(quiz.id);
@@ -799,38 +1432,46 @@
   function renderInvalidQuiz(quiz, problems) {
     document.title = "Fix this quiz — Mockdown Browser";
     var title = quiz && typeof quiz.title === "string" ? quiz.title : "Untitled quiz";
-    app.innerHTML = siteHeader() +
+    var course = courseForQuiz(quiz);
+    app.innerHTML = siteHeader(course) + courseNav(course) +
       '<main id="main" class="error-page" tabindex="-1">' +
-        breadcrumbs([{ label: "Quiz List", href: "#/" }, { label: "Validation" }]) +
+        breadcrumbs([
+          { label: "Courses", href: "#/" },
+          { label: course.code, href: courseHash(course.id) },
+          { label: "Quiz List", href: courseQuizzesHash(course.id) },
+          { label: "Validation" }
+        ]) +
         '<h1>This quiz cannot be opened yet</h1>' +
         '<p><strong>' + escapeHtml(title) + '</strong> has ' + problems.length + " " +
           plural(problems.length, "problem", "problems") + ' that need fixing:</p>' +
         '<ul class="problem-list">' + problems.map(function (problem) {
           return "<li>" + escapeHtml(problem) + "</li>";
         }).join("") + '</ul>' +
-        '<p style="margin-top:24px"><a class="btn secondary" href="#/">Back to quiz list</a></p>' +
+        '<p style="margin-top:24px"><a class="btn secondary" href="' + courseQuizzesHash(course.id) +
+          '">Back to quiz list</a></p>' +
       '</main>';
+    setupCourseNav();
   }
 
   function renderNotFound() {
     document.title = "Page not found — Mockdown Browser";
-    app.innerHTML = siteHeader() +
+    app.innerHTML = siteHeader(null) + secondaryNav() +
       '<main id="main" class="error-page" tabindex="-1">' +
         '<h1>Page not found</h1>' +
         '<p>That route does not exist. It may have been mistyped, or the quiz may have been removed.</p>' +
-        '<p><a class="btn primary" href="#/">Back to quiz list</a></p>' +
+        '<p><a class="btn primary" href="#/">Back to courses</a></p>' +
       '</main>';
   }
 
   function renderCrash(error) {
     document.title = "Something went wrong — Mockdown Browser";
-    app.innerHTML = siteHeader() +
+    app.innerHTML = siteHeader(null) + secondaryNav() +
       '<main id="main" class="error-page" tabindex="-1">' +
         '<h1>Something went wrong</h1>' +
         '<p>The page hit an unexpected error. Your saved answers are still in this browser.</p>' +
         '<pre style="overflow:auto;padding:12px;background:#f8f8f8;border:1px solid #e7e7e7;border-radius:6px">' +
           escapeHtml(error && error.message ? error.message : String(error)) + '</pre>' +
-        '<p><a class="btn primary" href="#/">Back to quiz list</a></p>' +
+        '<p><a class="btn primary" href="#/">Back to courses</a></p>' +
       '</main>';
   }
 
@@ -851,8 +1492,10 @@
       }
       attempt = createAttempt(quiz);
     }
+    ensureLayout(quiz, attempt);
     attempt.currentIndex = Math.max(0, Math.min(attempt.currentIndex || 0, quiz.questions.length - 1));
     state.quiz = quiz;
+    state.course = courseForQuiz(quiz);
     state.attempt = attempt;
     state.infoOpen = window.matchMedia("(min-width: 1121px)").matches;
     document.title = quiz.title + " — Mockdown Browser";
@@ -867,6 +1510,7 @@
 
     app.innerHTML = '<div class="attempt-page">' +
       '<div id="attempt-underlay"' + (modal ? ' inert aria-hidden="true"' : '') + '>' +
+        siteHeader(state.course) + courseNav(state.course) +
         '<header class="quiz-topbar">' +
           '<h1 class="quiz-topbar-title" title="' + escapeHtml(quiz.title) + '">' + escapeHtml(quiz.title) + '</h1>' +
           '<div class="quiz-topbar-tools">' +
@@ -904,6 +1548,7 @@
     '</div>';
 
     bindAttempt();
+    setupCourseNav();
     renderQuestionInto();
     updateChrome();
     startTimer(quiz, attempt);
@@ -913,13 +1558,13 @@
   function timerHtml(quiz) {
     var circumference = (2 * Math.PI * 10).toFixed(3);
     return '<div class="quiz-timer" id="quiz-timer" role="timer" aria-live="off" ' +
-      'aria-label="' + quiz.timeLimitMinutes + ' minute time limit">' +
+      'aria-label="' + escapeHtml(timeLimitText(quiz.timeLimitMinutes)) + ' time limit">' +
       '<svg class="timer-ring" viewBox="0 0 24 24" aria-hidden="true">' +
         '<circle class="ring-track" cx="12" cy="12" r="10"></circle>' +
         '<circle class="ring-fill" id="timer-ring-fill" cx="12" cy="12" r="10" ' +
           'stroke-dasharray="' + circumference + '" stroke-dashoffset="0"></circle>' +
       '</svg>' +
-      '<span class="timer-text" id="timer-text">' + quiz.timeLimitMinutes + ':00</span>' +
+      '<span class="timer-text" id="timer-text">' + formatClock(totalSeconds(quiz.timeLimitMinutes)) + '</span>' +
       '<span class="timer-label">remaining</span>' +
     '</div>';
   }
@@ -936,7 +1581,7 @@
         navButtonsHtml(quiz, attempt) + '</div>' +
       '<h3>Quiz Information</h3>' +
       '<dl class="info-list">' +
-        '<div><dt>Time limit</dt><dd>' + quiz.timeLimitMinutes + ' minutes</dd></div>' +
+        '<div><dt>Time limit</dt><dd>' + escapeHtml(timeLimitText(quiz.timeLimitMinutes)) + '</dd></div>' +
         '<div><dt>Questions answered</dt><dd id="info-answered">' + answered + " of " + quiz.questions.length + '</dd></div>' +
         '<div><dt>Points</dt><dd>' + formatPoints(questionPoints(quiz)) + ' total</dd></div>' +
         '<div><dt>Attempt</dt><dd>' + (readHistory(quiz.id).length + 1) + '</dd></div>' +
@@ -945,23 +1590,27 @@
   }
 
   function navButtonsHtml(quiz, attempt) {
-    return quiz.questions.map(function (question, index) {
-      var answered = answerPresent(question, attempt.answers[String(index)]);
-      var flagged = attempt.flagged[String(index)] === true;
-      var current = index === attempt.currentIndex;
+    return paperOrder(quiz, attempt).map(function (originalIndex, displayIndex) {
+      var question = quiz.questions[originalIndex];
+      var answered = answerPresent(question, attempt.answers[String(originalIndex)]);
+      var flagged = attempt.flagged[String(originalIndex)] === true;
+      var current = displayIndex === attempt.currentIndex;
       return '<button class="qnav' + (answered ? " is-answered" : "") + (flagged ? " is-flagged" : "") +
-        (current ? " is-current" : "") + '" type="button" data-jump="' + index + '"' +
+        (current ? " is-current" : "") + '" type="button" data-jump="' + displayIndex + '"' +
         (current ? ' aria-current="step"' : "") +
-        ' aria-label="Question ' + (index + 1) + (answered ? ", answered" : ", unanswered") +
-        (flagged ? ", flagged" : "") + (current ? ", current" : "") + '">' + (index + 1) + '</button>';
+        ' aria-label="Question ' + (displayIndex + 1) + (answered ? ", answered" : ", unanswered") +
+        (flagged ? ", flagged" : "") + (current ? ", current" : "") + '">' + (displayIndex + 1) + '</button>';
     }).join("");
   }
 
-  function questionHtml(quiz, attempt, index) {
-    var question = quiz.questions[index];
-    var answer = attempt.answers[String(index)];
+  function questionHtml(quiz, attempt, displayIndex) {
+    var item = paperQuestion(quiz, attempt, displayIndex);
+    if (!item) return "";
+    var question = item.question;
+    var originalIndex = item.originalIndex;
+    var answer = attempt.answers[String(originalIndex)];
     var answered = answerPresent(question, answer);
-    var flagged = attempt.flagged[String(index)] === true;
+    var flagged = attempt.flagged[String(originalIndex)] === true;
     var kind = state.saveStatus === "saving" ? "saving" : answered ? "saved" : "notsaved";
     var points = formatPoints(question.points) + " " + plural(Number(question.points), "point", "points");
     var topic = typeof question.topic === "string" && question.topic.trim()
@@ -969,12 +1618,15 @@
     var body = "";
 
     if (question.type === "mcq") {
-      body = '<fieldset class="option-list"><legend class="sr-only">Question ' + (index + 1) + ' options</legend>' +
-        question.options.map(function (option, optionIndex) {
+      var order = optionOrderFor(quiz, attempt, originalIndex);
+      body = '<fieldset class="option-list"><legend class="sr-only">Question ' + (displayIndex + 1) + ' options</legend>' +
+        order.map(function (optionIndex, optionPosition) {
+          var option = question.options[optionIndex];
           var checked = Number.isInteger(answer) && answer === optionIndex;
           return '<label class="option' + (checked ? " is-selected" : "") + '">' +
-            '<input type="radio" name="q-' + escapeHtml(attempt.id) + '-' + index + '" value="' + optionIndex + '"' +
-              (checked ? " checked" : "") + ' data-option-index="' + optionIndex + '">' +
+            '<input type="radio" name="q-' + escapeHtml(attempt.id) + '-' + originalIndex + '" value="' + optionIndex + '"' +
+              (checked ? " checked" : "") + ' data-option-index="' + optionIndex + '" data-option-position="' +
+              optionPosition + '">' +
             '<span class="option-text">' + renderMarkdown(option) + '</span>' +
           '</label>';
         }).join("") + '</fieldset>';
@@ -982,30 +1634,35 @@
       var value = typeof answer === "string" ? answer : "";
       var words = value.trim() ? value.trim().split(/\s+/).length : 0;
       body = '<div class="written-wrap">' +
-        '<label class="sr-only" for="written-' + index + '">Your answer to question ' + (index + 1) + '</label>' +
-        '<textarea id="written-' + index + '" rows="7" data-written="1" ' +
-          'aria-describedby="written-hint-' + index + '" placeholder="Type your answer here…">' +
+        '<label class="sr-only" for="written-' + displayIndex + '">Your answer to question ' + (displayIndex + 1) + '</label>' +
+        '<textarea id="written-' + displayIndex + '" rows="7" data-written="1" ' +
+          'aria-describedby="written-hint-' + displayIndex + '" placeholder="Type your answer here…">' +
           escapeHtml(value) + '</textarea>' +
-        '<p class="written-hint" id="written-hint-' + index + '">' +
+        '<p class="written-hint" id="written-hint-' + displayIndex + '">' +
           '<span>Autosaves as you type · <span id="word-count">' + words + '</span> words</span>' +
           '<span>Self-marked after submission</span></p>' +
       '</div>';
     }
 
-    return '<fieldset class="question-fieldset" data-question-index="' + index + '">' +
-      '<legend class="sr-only">Question ' + (index + 1) + '</legend>' +
+    return '<fieldset class="question-fieldset" data-question-index="' + originalIndex + '">' +
+      '<legend class="sr-only">Question ' + (displayIndex + 1) + '</legend>' +
       '<div class="question-head">' +
-        '<h2 class="question-title" id="question-title">Question ' + (index + 1) +
+        '<h2 class="question-title" id="question-title">Question ' + (displayIndex + 1) +
           ' <span class="points">(' + points + ')</span>' + topic + '</h2>' +
         saveChipHtml(kind) +
         '<button class="flag-btn' + (flagged ? " is-flagged" : "") + '" type="button" id="flag-btn" ' +
           'aria-pressed="' + (flagged ? "true" : "false") + '" aria-label="' +
-          (flagged ? "Remove flag from question " : "Flag question ") + (index + 1) + '" title="' +
+          (flagged ? "Remove flag from question " : "Flag question ") + (displayIndex + 1) + '" title="' +
           (flagged ? "Remove flag" : "Flag for review") + '">' + ICONS.bookmark + '</button>' +
       '</div>' +
       '<div class="question-stem">' + renderMarkdown(question.stem) + '</div>' +
       body +
     '</fieldset>';
+  }
+
+  function currentAttemptItem() {
+    if (!state.quiz || !state.attempt) return null;
+    return paperQuestion(state.quiz, state.attempt, state.attempt.currentIndex);
   }
 
   function renderQuestionInto() {
@@ -1014,8 +1671,9 @@
     if (!quiz || !attempt) return;
     var index = Math.max(0, Math.min(attempt.currentIndex, quiz.questions.length - 1));
     attempt.currentIndex = index;
-    var question = quiz.questions[index];
-    state.saveStatus = answerPresent(question, attempt.answers[String(index)]) ? "saved" : "notsaved";
+    var item = paperQuestion(quiz, attempt, index);
+    state.saveStatus = item && answerPresent(item.question, attempt.answers[String(item.originalIndex)])
+      ? "saved" : "notsaved";
     var region = $("question-region");
     if (!region) return;
     region.innerHTML = questionHtml(quiz, attempt, index);
@@ -1031,8 +1689,10 @@
     region.addEventListener("change", function (event) {
       var input = event.target.closest("input[type=radio][data-option-index]");
       if (!input) return;
-      var index = Number(input.getAttribute("data-option-index"));
-      attempt.answers[String(attempt.currentIndex)] = index;
+      var item = currentAttemptItem();
+      if (!item) return;
+      var optionIndex = Number(input.getAttribute("data-option-index"));
+      attempt.answers[String(item.originalIndex)] = optionIndex;
       region.querySelectorAll(".option").forEach(function (label) {
         label.classList.toggle("is-selected", label.contains(input));
       });
@@ -1043,7 +1703,9 @@
     region.addEventListener("input", function (event) {
       var textarea = event.target.closest("textarea[data-written]");
       if (!textarea) return;
-      attempt.answers[String(attempt.currentIndex)] = textarea.value;
+      var item = currentAttemptItem();
+      if (!item) return;
+      attempt.answers[String(item.originalIndex)] = textarea.value;
       var count = $("word-count");
       if (count) count.textContent = String(textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0);
       markDirty();
@@ -1053,13 +1715,16 @@
     region.addEventListener("click", function (event) {
       var flag = event.target.closest("#flag-btn");
       if (!flag) return;
-      var key = String(attempt.currentIndex);
+      var item = currentAttemptItem();
+      if (!item) return;
+      var key = String(item.originalIndex);
       if (attempt.flagged[key]) delete attempt.flagged[key];
       else attempt.flagged[key] = true;
       var on = attempt.flagged[key] === true;
       flag.classList.toggle("is-flagged", on);
       flag.setAttribute("aria-pressed", on ? "true" : "false");
-      flag.setAttribute("aria-label", (on ? "Remove flag from question " : "Flag question ") + (attempt.currentIndex + 1));
+      flag.setAttribute("aria-label", (on ? "Remove flag from question " : "Flag question ") +
+        (attempt.currentIndex + 1));
       flag.title = on ? "Remove flag" : "Flag for review";
       persistAttempt(quiz.id, attempt);
       updateChrome();
@@ -1168,11 +1833,13 @@
 
     var nav = $("question-nav");
     if (nav) {
+      var order = paperOrder(quiz, attempt);
       nav.querySelectorAll(".qnav").forEach(function (button) {
         var i = Number(button.getAttribute("data-jump"));
-        var question = quiz.questions[i];
-        var isAnswered = answerPresent(question, attempt.answers[String(i)]);
-        var flagged = attempt.flagged[String(i)] === true;
+        var originalIndex = order[i];
+        var question = quiz.questions[originalIndex];
+        var isAnswered = question && answerPresent(question, attempt.answers[String(originalIndex)]);
+        var flagged = attempt.flagged[String(originalIndex)] === true;
         var isCurrent = i === index;
         button.classList.toggle("is-answered", isAnswered);
         button.classList.toggle("is-flagged", flagged);
@@ -1287,11 +1954,11 @@
       var circumference = 2 * Math.PI * 10;
       ring.setAttribute("stroke-dashoffset", String((circumference * (1 - remaining / timer.total)).toFixed(2)));
     }
-    if (!timer.warnedFive && remaining <= 300000 && remaining > 0) {
+    if (!timer.warnedFive && remaining <= 300000 && remaining > 0 && timer.total > 300000) {
       timer.warnedFive = true;
       if (live) live.textContent = "5 minutes remaining.";
     }
-    if (!timer.warnedOne && remaining <= 60000 && remaining > 0) {
+    if (!timer.warnedOne && remaining <= 60000 && remaining > 0 && timer.total > 60000) {
       timer.warnedOne = true;
       if (live) live.textContent = "1 minute remaining.";
     }
@@ -1384,6 +2051,7 @@
       answers: clone(attempt.answers),
       selfMarks: clone(attempt.selfMarks),
       flagged: clone(attempt.flagged),
+      layout: clone(attempt.layout),
       autoSubmitted: auto === true
     };
     var history = readHistory(quiz.id);
@@ -1412,15 +2080,23 @@
     var history = readHistory(quiz.id);
     if (!history.length) return renderNoResults(quiz);
     var attempt = history[history.length - 1];
+    ensureLayout(quiz, attempt);
+    var course = courseForQuiz(quiz);
     state.quiz = quiz;
+    state.course = course;
     state.resultEntry = attempt;
     document.title = "Results - " + quiz.title + " — Mockdown Browser";
     var score = computeScore(quiz, attempt);
     var attemptNumber = history.length;
 
-    app.innerHTML = siteHeader() +
+    app.innerHTML = siteHeader(course) + courseNav(course) +
       '<main id="main" class="results-page" tabindex="-1">' +
-        breadcrumbs([{ label: "Quiz List", href: "#/" }, { label: "Results" }]) +
+        breadcrumbs([
+          { label: "Courses", href: "#/" },
+          { label: course.code, href: courseHash(course.id) },
+          { label: "Quiz List", href: courseQuizzesHash(course.id) },
+          { label: "Results" }
+        ]) +
         '<section class="submission-banner">' +
           submissionIcon() +
           '<div><p class="eyebrow">Submission complete</p>' +
@@ -1433,12 +2109,13 @@
         '<div class="review-heading"><h2>Question review</h2>' +
           '<p>Multiple-choice answers are marked automatically. Written answers are self-assessed.</p></div>' +
         '<div class="review-list" id="review-list">' +
-          quiz.questions.map(function (question, index) {
-            return reviewCardHtml(quiz, attempt, index, score);
+          paperOrder(quiz, attempt).map(function (originalIndex, displayIndex) {
+            return reviewCardHtml(quiz, attempt, originalIndex, score, displayIndex + 1);
           }).join("") +
         '</div>' +
       '</main>';
 
+    setupCourseNav();
     var retake = $("retake-quiz");
     if (retake) retake.addEventListener("click", function () {
       if (readHistory(quiz.id).length >= attemptsLimit(quiz)) {
@@ -1466,7 +2143,9 @@
       }
       var card = button.closest(".review-card");
       if (card) {
-        card.outerHTML = reviewCardHtml(quiz, state.resultEntry, index, computeScore(quiz, state.resultEntry));
+        var position = paperOrder(quiz, state.resultEntry).indexOf(index);
+        card.outerHTML = reviewCardHtml(quiz, state.resultEntry, index,
+          computeScore(quiz, state.resultEntry), position + 1);
       }
       updateScoreSummary(quiz, state.resultEntry);
       var fresh = document.querySelector('[data-review-index="' + index + '"] [data-self-mark="' + (value ? "yes" : "no") + '"]');
@@ -1476,13 +2155,20 @@
 
   function renderNoResults(quiz) {
     document.title = "No result yet — Mockdown Browser";
-    app.innerHTML = siteHeader() +
+    var course = courseForQuiz(quiz);
+    app.innerHTML = siteHeader(course) + courseNav(course) +
       '<main id="main" class="error-page" tabindex="-1">' +
-        breadcrumbs([{ label: "Quiz List", href: "#/" }, { label: "Results" }]) +
+        breadcrumbs([
+          { label: "Courses", href: "#/" },
+          { label: course.code, href: courseHash(course.id) },
+          { label: "Quiz List", href: courseQuizzesHash(course.id) },
+          { label: "Results" }
+        ]) +
         '<h1>No submitted attempt yet</h1>' +
         '<p>There is no result to show for <strong>' + escapeHtml(quiz.title) + '</strong>. Start the quiz first, then submit it.</p>' +
         '<p><a class="btn primary" href="' + quizHash(quiz.id) + '">Go to the quiz summary</a></p>' +
       '</main>';
+    setupCourseNav();
   }
 
   function submissionIcon() {
@@ -1520,10 +2206,11 @@
   function resultsActionsHtml(quiz, history) {
     var limit = attemptsLimit(quiz);
     var canRetake = history.length < limit;
+    var course = courseForQuiz(quiz);
     return '<div class="results-actions">' +
       '<button class="btn primary" type="button" id="retake-quiz"' + (canRetake ? "" : " disabled") +
         (canRetake ? "" : ' title="No attempts remaining"') + '>Retake Quiz</button>' +
-      '<a class="btn secondary" href="#/">Back to Quiz List</a>' +
+      '<a class="btn secondary" href="' + courseQuizzesHash(course.id) + '">Back to Quiz List</a>' +
     '</div>';
   }
 
@@ -1546,7 +2233,7 @@
     }
   }
 
-  function reviewCardHtml(quiz, entry, index, score) {
+  function reviewCardHtml(quiz, entry, index, score, displayNumber) {
     var question = quiz.questions[index];
     var answer = entry.answers[String(index)];
     var mark = entry.selfMarks[String(index)];
@@ -1570,7 +2257,7 @@
     }
 
     var body = question.type === "mcq"
-      ? reviewOptionsHtml(question, answer)
+      ? reviewOptionsHtml(question, answer, optionOrderFor(quiz, entry, index))
       : writtenReviewHtml(question, answer, index, mark);
 
     var explanation = typeof question.explanation === "string" && question.explanation.trim()
@@ -1579,7 +2266,7 @@
 
     return '<article class="review-card" data-review-index="' + index + '">' +
       '<header>' + statusIcon(kind, statusLabel) +
-        '<h3>Question ' + (index + 1) + '</h3>' + note +
+        '<h3>Question ' + displayNumber + '</h3>' + note +
         '<span class="review-points">' + formatPoints(earned) + ' / ' + formatPoints(points) + " " +
           plural(points, "point", "points") + '</span>' +
       '</header>' +
@@ -1590,8 +2277,9 @@
     '</article>';
   }
 
-  function reviewOptionsHtml(question, answer) {
-    return '<div class="review-options">' + question.options.map(function (option, optionIndex) {
+  function reviewOptionsHtml(question, answer, order) {
+    return '<div class="review-options">' + order.map(function (optionIndex) {
+      var option = question.options[optionIndex];
       var isCorrect = optionIndex === question._correctIndex;
       var isYourAnswer = Number.isInteger(answer) && answer === optionIndex;
       var classes = "review-option" + (isCorrect ? " is-correct" : "") +
@@ -1687,7 +2375,8 @@
     var quiz = state.quiz;
     var attempt = state.attempt;
     if (!quiz || !attempt) return;
-    var question = quiz.questions[attempt.currentIndex];
+    var item = currentAttemptItem();
+    var question = item && item.question;
 
     if (/^[1-6]$/.test(event.key)) {
       var choice = Number(event.key) - 1;
@@ -1705,8 +2394,8 @@
     }
   }
 
-  function selectOption(index) {
-    var input = document.querySelector('#question-region input[type=radio][data-option-index="' + index + '"]');
+  function selectOption(position) {
+    var input = document.querySelector('#question-region input[type=radio][data-option-position="' + position + '"]');
     if (!input) return;
     input.checked = true;
     input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1742,9 +2431,14 @@
 
   // Exposed only for the screenshot/demo workflow and for debugging from the console.
   window.MockdownBrowser = {
-    version: "1.0.0",
+    version: "2.0.0",
     getState: function () { return state; },
     computeScore: computeScore,
-    validateQuiz: validateQuiz
+    validateQuiz: function (raw) { return validateQuiz(normalizeQuiz(raw)); },
+    normalizeQuiz: normalizeQuiz,
+    randomizeFlags: randomizeFlags,
+    buildLayout: buildLayout,
+    ensureLayout: ensureLayout,
+    paperOrder: paperOrder
   };
 })();

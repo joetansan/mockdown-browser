@@ -2,41 +2,51 @@
 
 **Mock exams, locked down.**
 
-Mockdown Browser is a small, offline, dependency-free quiz player that imitates the feel
-of the Nanyang Polytechnic Brightspace (D2L) quiz screen. It is a *rehearsal* tool, not a
-lockdown tool: you can leave, refresh, or open another tab whenever you like. That is the
-joke in the name.
+Mockdown Browser is a small, offline, dependency-free course shell and quiz player for
+**Mockdown Institute** — a fictional institution. It recreates the *layout and interaction
+pattern* of a typical learning-management quiz flow: a course catalogue, a course home with
+announcements and a content navigator, a per-course quiz list, and the four quiz states
+(summary → attempt → submit → results).
 
-Everything runs in your browser. There is no server, no network request, no analytics and
-no build step required to use it.
+Everything runs in the browser. There is no server, no network request, no analytics, no CDN
+and no runtime build step.
 
-> Mockdown Browser is an unofficial practice tool. It is not affiliated with Respondus,
-> D2L, Brightspace, or any institution.
+> Mockdown Browser is an unofficial study tool. It is not affiliated with any learning
+> management system vendor or any institution. Every person, course code, email address and
+> announcement in the sample data is fictional.
 
 ---
 
 ## Run it
 
-1. Open `index.html` by double-clicking it in File Explorer (or `File → Open` in a browser).
-2. Pick a quiz from the library, or click **Load a quiz file…** / drag a `.json` file onto
-   the window.
-3. The address bar uses a hash route, so every state can be bookmarked, refreshed, and
+1. Generate the offline registry once:
+
+   ```bash
+   node tools/build-registry.mjs
+   ```
+
+2. Double-click `index.html` in File Explorer (or use **File → Open** in a browser).
+3. Walk the flow: **Courses → course tile → Assessment → Quizzes → quiz title → summary**.
+4. The address bar uses hash routes, so every screen can be bookmarked, refreshed, and
    reached with the browser's Back and Forward buttons.
 
-There is no package install, local server, or build step for the app itself. Chrome, Edge,
-Firefox and Safari are supported. `file://` is the intended deployment mode.
+There is no package install and no local server. Chrome, Edge, Firefox and Safari are
+supported. `file://` is the intended deployment mode.
 
 ### Routes
 
-| Route | State |
+| Route | Screen |
 | --- | --- |
-| `#/` | Quiz library |
-| `#/quiz/:id` | Before quiz — summary and start page |
-| `#/quiz/:id/attempt` | During quiz |
-| `#/quiz/:id/submit` | Submit confirmation modal over the attempt |
-| `#/quiz/:id/results` | Results and answer review |
+| `#/` | Courses home (start page) |
+| `#/course/:courseId` | Course home |
+| `#/course/:courseId/quizzes` | Quiz list for that course |
+| `#/quiz/:quizId` | Quiz summary / start page |
+| `#/quiz/:quizId/attempt` | During quiz |
+| `#/quiz/:quizId/submit` | Submit confirmation dialog over the attempt |
+| `#/quiz/:quizId/results` | Results and answer review |
 
-Refresh any of these and the saved attempt/result is restored from `localStorage`.
+Refresh any quiz route and the saved attempt or result is restored from `localStorage`.
+The Back button retraces the same course → quiz path.
 
 ---
 
@@ -45,69 +55,105 @@ Refresh any of these and the saved attempt/result is restored from `localStorage
 ```
 Mockdown Browser/
 ├── index.html
+├── courses.json               # fictional course catalogue (JSONC)
 ├── assets/
 │   ├── app.css
-│   └── app.js
+│   ├── app.js
+│   ├── jsonc.js               # shared comment-tolerant parser
+│   └── fonts/                 # local BC Sans + Lato woff2 files
 ├── quizzes/
-│   ├── rais-test-1.json      # supplied 18-question paper
-│   ├── demo-5-questions.json # 3 MCQ + 2 written warm-up
-│   └── registry.js           # generated — do not hand-edit
+│   ├── demo-5-questions.json
+│   ├── diagnostics-*.json      # three JSONC / fractional-timer fixtures
+│   ├── personal study files    # ignored by git (see .gitignore)
+│   └── registry.js             # generated — do not hand-edit
 ├── tools/
-│   └── build-registry.mjs
+│   ├── build-registry.mjs
+│   └── test-jsonc.mjs
 ├── screenshots/
-├── README.md
-└── BRIEF.md
+└── README.md
 ```
 
-### Quiz files
-
-`rais-test-1.json` — *RAIS — Test 1 Mock Paper*: 18 questions, 25 points, 40 minutes
-(15 MCQs + 3 written responses). The original file is left untouched.
-
-`demo-5-questions.json` — *Demo — Five Question Warm-up*: 5 questions, 8 points,
-10 minutes (3 MCQs + 2 written responses). Useful for checking the multi-quiz library,
-the `correctAnswer` letter alias, the timer, submit warnings and self-marking.
-
-The library displays each quiz's title, course, question count, points, time limit, attempts
-allowance, and best previous score if one exists.
+`assets/jsonc.js` is loaded with a normal `<script>` tag and is also `require()`d by the
+build script, so the app and the build use exactly one parser implementation.
 
 ---
 
-## Data contract
+## Course catalogue
 
-A quiz is a JSON object with this shape:
+Courses live in `courses.json` at the project root. Comments, trailing commas and a UTF-8 BOM
+are allowed.
 
 ```jsonc
 {
-  "id": "rais-test-1",                 // slug, unique across the library
-  "title": "RAIS — Test 1 Mock Paper",
-  "course": "Responsible AI for Sustainability",
-  "description": "…",
-  "timeLimitMinutes": 40,
+  "courses": [
+    {
+      "id": "dem101",
+      "code": "26S2-DEM101",
+      "name": "INTRODUCTION TO SAMPLE STUDIES",
+      "term": "26S2",
+      "thumbnail": "linear-gradient(135deg,#3b6ea5,#1d3f63)"
+    }
+  ]
+}
+```
+
+A quiz links to a course with `"courseId": "dem101"`. If `courseId` is absent or does not
+match, the app tries to match the quiz's existing `"course"` display string against a course
+name, code, or `"CODE - NAME"`. Anything still unmatched goes into an auto-created
+**`Practice`** course, so no quiz is orphaned. The generated registry contains both:
+
+```js
+window.MOCKDOWN_COURSES = [ /* courses */ ];
+window.MOCKDOWN_REGISTRY = [ /* quizzes */ ];
+```
+
+The quiz list for a course shows only that course's quizzes. `attemptsAllowed` may be
+`"Unlimited"`, a number, or `"No limit"`; the attempts-used figure is derived from the stored
+attempt history.
+
+---
+
+## Quiz data contract
+
+A quiz is a JSON/JSONC object:
+
+```jsonc
+{
+  "id": "demo-5-questions",            // slug, unique
+  "title": "Demo — Five Question Warm-up",
+  "courseId": "dem505",                // optional; links to courses.json
+  "course": "Sample Assessment Lab",   // fallback display string
+  "description": "A tiny practice paper…",
+  "timeLimitMinutes": 10,              // fractional values are supported
   "attemptsAllowed": "Unlimited",      // or "1", "3", "No limit"
-  "instructions": "…",
-  "passMarkPercent": 50,               // optional, default 50
-  "student": {                         // optional; neutral default if absent
-    "name": "TAN YAW CHOR STU-SIT",
-    "username": "241027E@mymail.nyp.edu.sg"
+  "instructions": "Answer every question you can, then submit.",
+  "passMarkPercent": 60,               // optional, default 50
+  "randomize": {                       // optional; all default to false
+    "questions": true,                 // shuffle MCQs among MCQs only
+    "written": true,                   // shuffle written among written only
+    "options": true                    // shuffle each MCQ's options
+  },
+  "student": {                         // optional; fictional test identity
+    "name": "TEST TESTYMCFACE STU-TST",
+    "username": "251234A@test.edu.sg"
   },
   "questions": [
     {
       "type": "mcq",
-      "topic": "Topic 1",              // optional label, shown as a small chip
+      "topic": "Topic 1",              // optional chip
       "points": 1,
-      "stem": "Which …?",
+      "stem": "Which option is correct?",
       "options": ["…", "…", "…", "…"],
       "correct": 1,                    // 0-based index
       "explanation": "…"               // optional
     },
     {
       "type": "written",
-      "topic": "Topic 4",
-      "points": 4,
-      "stem": "**(a) [2 marks]** …",
+      "topic": "Topic 2",
+      "points": 3,
+      "stem": "**Explain (3 marks).** …",
       "modelAnswer": "…",
-      "keywords": ["conformance", "performance"]   // optional, used for a hint count
+      "keywords": ["term", "idea"]     // optional hint only
     }
   ]
 }
@@ -115,23 +161,43 @@ A quiz is a JSON object with this shape:
 
 Notes:
 
-- **`correctAnswer` is accepted as an alias** for `correct`, e.g. `"correctAnswer": "B"`.
-  It is converted to a 0-based index. If both `correct` and `correctAnswer` are present,
-  `correct` wins.
+- **`correctAnswer` is an alias for `correct`**, e.g. `"correctAnswer": "B"`. It is resolved
+  to a 0-based index before any option shuffle. If both are present, `correct` wins.
 - `passMarkPercent` defaults to `50`.
-- `attemptsAllowed` may be `"Unlimited"`, a number string such as `"3"`, or a number.
-  The attempt limit is enforced for new attempts.
-- `student` is optional. Without it the summary shows a neutral placeholder
-  (`Student`, `student@example.edu`). Add the field to show a real name.
+- **Fractional time limits work.** `1.2` is 72 seconds and `0.1` is 6 seconds. The timer is
+  computed from wall-clock time, not by decrementing a counter.
+- **`"shuffle": true`** is shorthand for all three randomisation flags.
+- `randomize.questions` shuffles only the MCQ block. `randomize.written` shuffles only the
+  written block. MCQs always come before written questions, so the paper keeps its shape.
+- `randomize.options` shuffles each MCQ's options and keeps the correct answer attached to
+  the right option. If a letter alias is used, it is converted to an index first.
+- The shuffle layout is computed **once when an attempt is created** and stored with that
+  attempt in `localStorage`. Refreshing does not reshuffle; starting a new attempt (including
+  **Retake Quiz**) re-rolls. The results review shows the same order the student saw.
+- `student` is optional. Without it the summary uses the fictional test identity above.
 - Stems, descriptions, instructions, model answers and explanations support a deliberately
-  tiny safe markdown subset: `**bold**`, `*italic*`, `` `code` ``, and newlines. All text
-  is HTML-escaped first, so a quiz file cannot inject markup.
-- Written responses are **not** auto-marked. After submission you read the model answer and
-  choose **I got this ✓** or **I missed this ✗**. That award is full marks or zero.
+  tiny safe markdown subset: `**bold**`, `*italic*`, `` `code` ``, and newlines. All text is
+  HTML-escaped first, so a quiz file cannot inject markup.
+- Written responses are **not auto-marked**. After submission you compare with the model
+  answer and choose **I got this ✓** or **I missed this ✗**. That award is full marks or zero.
+
+### JSONC support
+
+`assets/jsonc.js` accepts:
+
+- `// line comments` and `/* block comments */`;
+- trailing commas before `}` or `]`;
+- a leading UTF-8 BOM.
+
+It is a character scanner, not a regex. `//` or `/*` inside a string literal — most
+importantly URLs such as `"https://lms.example.edu/"` — is left untouched. Parse errors are
+reported as `Line N: …` in both the app's import report and the build script. The three
+`quizzes/diagnostics-*.json` fixtures exercise comments, trailing commas and fractional time
+limits.
 
 ### Validation
 
-The player validates quizzes in the UI rather than crashing:
+The player validates quizzes in the UI instead of crashing:
 
 - required top-level fields and types;
 - a non-empty `questions` array;
@@ -139,41 +205,51 @@ The player validates quizzes in the UI rather than crashing:
 - `correct` in range (or a usable `correctAnswer` letter);
 - positive `points` on every question;
 - a `modelAnswer` on written questions;
-- duplicate quiz `id`s across the library.
+- valid `randomize` flag types;
+- duplicate quiz `id`s across the loaded set.
 
-Broken registry quizzes appear as red cards with the reasons. Files dropped onto the page
-that fail validation are rejected with a readable import report (and nothing is stored).
-Duplicate IDs are refused by the importer.
+Files that fail are rejected with a readable import report (including a line number for a
+JSONC syntax error) and nothing is stored.
 
 ---
 
-## Adding a quiz
+## Adding a quiz or course
 
 ### Agent / developer path (preferred)
 
-1. Drop a valid `my-quiz.json` file into `quizzes/`.
-2. Regenerate the offline registry:
+1. Add a `.json` or `.jsonc`-style quiz to `quizzes/`. Comments are fine.
+2. Add or edit courses in `courses.json` if the quiz needs a new tile.
+3. Regenerate the offline registry:
 
    ```bash
    node tools/build-registry.mjs
    ```
 
-   The script reads every `*.json` in `quizzes/`, writes `quizzes/registry.js`, and is
-   idempotent. No Node dependencies are used.
-3. Reload `index.html`. The new quiz is in the library.
+4. Reload `index.html`. The course tile and quiz list update.
 
-`registry.js` exposes `window.MOCKDOWN_REGISTRY` and is loaded with a normal
-`<script src="quizzes/registry.js">`. That avoids the `file://` CORS block that would
-happen if the app tried to `fetch()` local JSON.
+`registry.js` is loaded with a normal `<script src="quizzes/registry.js">`. That avoids the
+`file://` CORS block that would happen if the app tried to `fetch()` local JSON. The build is
+idempotent.
 
 ### Human path (no terminal)
 
 1. Open the app.
-2. Click **Load a quiz file…**, or drag a `.json` file anywhere onto the window.
-3. To remove a quiz loaded this way, click the small **×** on its library card.
+2. In **Getting Started with Mockdown**, click **Load a quiz file…**, or drag a quiz file
+   anywhere onto the window.
+3. Imported quizzes are validated, parsed as JSONC, and stored in `localStorage` so they
+   survive a refresh. They appear under their course (or **Practice**). Use the small × beside
+   an imported quiz in the same card to remove it.
 
-Imported quizzes are validated, then stored in `localStorage` so they survive a refresh.
-They are separate from `registry.js`; the × removes only that local copy.
+### Public build
+
+```bash
+node tools/build-registry.mjs --public
+```
+
+The `--public` build deliberately excludes personal study files whose names match the pattern
+in `.gitignore`, so a published registry can never embed personal content. Without the flag,
+every quiz in `quizzes/` is included. Regenerate the registry for your own machine after a
+public build if you want your personal files back.
 
 ---
 
@@ -181,14 +257,18 @@ They are separate from `registry.js`; the × removes only that local copy.
 
 | Key | Action |
 | --- | --- |
-| `1`–`6` | Select MCQ option 1–6 on the current question |
+| `Tab` / `Shift+Tab` | Normal focus movement; the submit dialog traps focus |
+| `Enter` / `Space` | Activate a course-nav menu button |
+| `ArrowDown` | Open a course-nav menu and focus its first available item |
+| `Esc` | Close a course-nav menu, the mobile Quiz Info drawer, or the submit dialog |
+| `1`–`6` | Select the option in that position on the current MCQ |
 | `←` / `→` | Previous / next question |
 | `S` | Save immediately |
-| `Tab` / `Shift+Tab` | Normal focus movement; the submit dialog traps focus |
-| `Esc` | Close the mobile Quiz Info drawer; cancel the submit dialog |
 | `Enter` | Confirm submission while the submit dialog is open |
 
-Typing in a written-response textarea does not trigger quiz shortcuts.
+Typing in a written-response textarea does not trigger quiz shortcuts. Course-nav menus open
+on hover **and** keyboard focus, and wait about 120 ms on mouse-out so the pointer can travel
+into the dropdown.
 
 ---
 
@@ -196,110 +276,138 @@ Typing in a written-response textarea does not trigger quiz shortcuts.
 
 ### Autosave
 
-- Answers are written to `localStorage` after ~400 ms of inactivity, and immediately when
-  you press **Save**, move between questions, or leave the page.
-- The save chip is real state: **Not saved**, **Saving…**, **Saved** (with a blue check).
+- Answers are written to `localStorage` after ~400 ms of inactivity, and immediately when you
+  press **Save**, move between questions, or leave the page.
+- The save chip is real state: **Not saved**, **Saving…**, **Saved**.
 - Each quiz's current attempt is stored under `mockdown.attempt.v1.<quizId>`; submitted
   attempts are stored under `mockdown.history.v1.<quizId>`.
-- Refreshing an attempt restores the current question, every answer, and the elapsed time.
+- The attempt record includes `answers`, `selfMarks`, `flagged`, `currentIndex` and the
+  randomisation `layout`. Refreshing restores all of it.
 
 ### Timer
 
-- The countdown is computed from `Date.now() - attempt.startedAt`, not by decrementing a
-  counter. Backgrounding the tab does not pause it, and a throttled interval cannot make
-  it drift.
-- It turns amber under 5:00 and red under 1:00. A hidden live region announces the 5-minute
-  and 1-minute warnings.
+- The countdown is computed from `Date.now() - attempt.startedAt`. Backgrounding the tab does
+  not pause it, and a throttled interval cannot make it drift.
+- It turns amber under 5:00 and red under 1:00, and announces those warnings in a live region.
 - At zero the current answers are saved and submitted automatically.
-- The attempt start time is in `localStorage`, so closing and reopening the page does not
-  pause the clock.
+- Fractional limits show a real clock (for example `01:12` for `1.2`, `00:06` for `0.1`).
 
 ### Submit warning
 
-The submit dialog states how many questions have been answered. If any are unanswered it
-adds D2L's neutral warning: “Unanswered questions will be marked as incomplete.” It also
-mentions flagged questions. `Esc` cancels and `Enter` confirms. Focus is trapped in the
-dialog, and the attempt underneath is inert/dimmed.
+The submit dialog states how many questions have been answered, warns that unanswered
+questions will be marked incomplete, and reports flagged questions. `Esc` cancels and `Enter`
+confirms. Focus is trapped in the dialog and the attempt underneath is inert.
 
 ### Results
 
-- The score is `earned / total`, with the percentage and a pass/fail chip against
+- The score is `earned / total`, with a percentage and a pass/fail chip against
   `passMarkPercent`.
-- MCQ marks are automatic. Written marks are self-assessed full-or-zero and update the
-  score live.
-- Each card shows the stem, the correct option (green check), your wrong option (red cross),
-  your written answer, the model answer, keyword hints when available, and the explanation.
+- MCQ marks are automatic and are resolved through the stored option shuffle. Written marks
+  are self-assessed full-or-zero and update the score immediately.
+- Each review card is rendered in the same question order and option order the student saw.
 - The last submitted attempt is used for `#/results`, so the route is refresh-safe.
-- Results include a print stylesheet that hides navigation and chrome.
+- A print stylesheet hides navigation and chrome.
 
 ### Accessibility
 
-- Real `<input type="radio">` controls inside `<label>` rows, and `<fieldset>`/`<legend>`
-  around each question.
-- Visible focus rings, sensible heading order, a skip link, live save/timer announcements,
-  and `aria-current` in the navigation grid.
-- The modal uses `role="dialog"`, `aria-modal`, focus trapping, and an inert underlay.
+- Real `<input type="radio">` controls inside `<label>` rows, and `<fieldset>`/`<legend>` per
+  question.
+- Visible focus rings, sensible heading order, a skip link, live save/timer announcements, and
+  `aria-current` in the question navigation.
+- Course dropdowns open on focus, close on `Esc`, and expose `aria-expanded`, `aria-haspopup`
+  and menu roles. Disabled menu items are marked `aria-disabled="true"`.
+- The modal uses `role="dialog"`, `aria-modal`, focus trapping and an inert underlay.
 - Motion is reduced when the OS asks for `prefers-reduced-motion`.
 
 ### Privacy
 
-No network calls. No external fonts, icons, scripts, or analytics. Everything is local:
-the app, the CSS, the registry and the saved attempts all live in this folder and this
-browser profile. Clearing site data deletes attempts and imported quizzes.
+No network calls. No external fonts, icons, scripts, images, or analytics. Everything is
+local: the app, the CSS, the registry, the fonts and the saved attempts all live in this
+folder and this browser profile. Clearing site data deletes attempts and imported quizzes.
 
 ---
 
-## Known limitations
+## Fonts and licences
 
-- **Fonts:** BC Sans is proprietary and is not bundled. The stack falls back to Segoe UI
-  (Windows), then the system UI font. On a machine with BC Sans installed it is used first.
-- **Written questions are self-marked.** There is no NLP marking, keyword scoring or
-  partial credit. Keyword counts are a hint, never a mark.
-- **Storage is per browser and per profile.** Attempts do not sync between browsers or
-  devices, and clearing site data removes them. Private windows may discard storage when
-  closed.
-- **The timer is a study aid, not tamper-proof.** It uses the local clock and local storage.
-  A determined user can edit either. This is deliberately not a lockdown application.
-- **No cross-tab conflict handling.** If the same attempt is open in two tabs, the last
-  write wins. Use one tab per attempt.
-- **Attempt limit enforcement is client-side.** The UI hides new starts after the limit,
-  but there is no server.
-- **No export/import of attempts**, no gradebook, no per-question partial credit, and no
-  rich-text editor. The experiment is intentionally small.
-- **Asset weight:** the readable, unminified runtime (`app.js` + `app.css`) is around 109 KiB,
-  above the brief's ~70 KiB guideline. I kept the accessible markup and maintainable source
-  rather than shipping a minified build.
-- **Printing** is styled for the results page; other states are not print-optimised.
-- The reference screenshots in `screenshots/reference-*.png` are of the original Brightspace
-  pages, captured for comparison. The original page has known standalone-rendering quirks
-  (duplicated shadow-DOM text); Mockdown Browser reproduces the design, not those artefacts.
+The real font files are bundled locally in `assets/fonts/` and declared with `@font-face` in
+`assets/app.css` (no CDN, no network):
+
+- **BC Sans** — weights 300, 400, 700 plus italics. © Province of British Columbia, used
+  under the **Open Government Licence – British Columbia**.
+- **Lato** — weights 400 and 700, used for small utility text. © Łukasz Dziedzic, used under
+  the **SIL Open Font License 1.1**.
+
+The body stack is `"BC Sans", "Segoe UI", system-ui, sans-serif`. Both families load from
+`file://` via paths relative to `assets/app.css`.
+
+---
+
+## Public-release hygiene
+
+- `.gitignore` keeps the generated registry and personal study quizzes out of the repository:
+  the generated file is rebuilt per machine, and personal files stay local.
+- `node tools/build-registry.mjs --public` builds a registry from sample quizzes only.
+- Every course, name, role suffix, email, announcement and code in this repository's sample
+  data is fictional. Avatar initials are **TT**; the test identity is
+  `TEST TESTYMCFACE STU-TST` / `251234A@test.edu.sg`; the institution is **Mockdown Institute**.
 
 ---
 
 ## Development checks
 
-- Registry script:
+```bash
+node tools/test-jsonc.mjs          # parser checks, including all three diagnostics files
+node tools/build-registry.mjs      # local registry (all quizzes)
+node tools/build-registry.mjs --public
+node --check assets/app.js
+node --check assets/jsonc.js
+```
 
-  ```bash
-  node tools/build-registry.mjs
-  node --check assets/app.js
-  ```
+Manual smoke test:
 
-- Manual smoke test:
-  1. Open `index.html` from `file://`.
-  2. Start the RAIS paper, answer a question, wait for **Saved**, refresh.
-  3. Confirm the answer and question number are restored and the timer has advanced.
-  4. Open Quiz Info, jump around, check the answered fills and current ring.
-  5. Submit with unanswered questions, confirm the warning, then check the score and
-     self-mark a written response.
-  6. Drop a quiz JSON on the page, confirm it appears, then remove it with ×.
+1. Open `index.html` from `file://`.
+2. Open a course tile, then **Assessment → Quizzes**.
+3. Open a quiz, start it, answer a question, wait for **Saved**, refresh. Confirm the answer,
+   question number and randomisation order are unchanged.
+4. Complete and submit. Confirm the result score and the review order match what you saw.
+5. Retake. Confirm the question/option order can change and the timer restarts.
+6. Open the 10-second fixture and confirm it auto-submits at zero.
+7. Load a malformed JSONC file and confirm the import report includes a line number.
 
-- Console should show no errors, and no `http://` or `https://` resource entries should
-  appear in `performance.getEntriesByType("resource")`.
+The console should show no errors, and `performance.getEntriesByType("resource")` should
+contain no `http://` or `https://` entries.
 
-### Screenshots
+---
 
-`screenshots/01-library.png` … `06-during-quiz-mobile.png` are captured at 1280×800
-(420×800 for mobile). The `reference-*.png` files are the original Brightspace captures
-used for visual comparison; `comparison-03-vs-reference.png` places the original attempt
-page and the Mockdown attempt page side by side.
+## Known limitations
+
+- **Written questions are self-marked.** There is no NLP marking, keyword scoring or partial
+  credit. Keyword counts are a hint, never a mark.
+- **Storage is per browser and per profile.** Attempts do not sync between browsers or
+  devices, and clearing site data removes them. Private windows may discard storage when
+  closed.
+- **The timer is a study aid, not tamper-proof.** It uses the local clock and local storage.
+  A determined user can edit either. This is deliberately not a lockdown application.
+- **No cross-tab conflict handling.** If the same attempt is open in two tabs, the last write
+  wins. Use one tab per attempt.
+- **Attempt-limit enforcement is client-side.** The UI hides new starts after the limit, but
+  there is no server.
+- **No gradebook, exports, partial credit or rich-text editor.** The experiment is
+  intentionally small.
+- **Printing** is styled for the results page; other states are not print-optimised.
+- The `screenshots/reference-*.png` files are layout references kept from the first phase.
+  Mockdown reproduces the design pattern, not any vendor's identity or branding.
+
+---
+
+## Screenshots
+
+The current 1280×800 captures (420×800 for mobile) are:
+
+`p2-01-courses-top.png`, `p2-02-courses-scrolled.png`, `p2-03-course-home-top.png`,
+`p2-04-course-home-scrolled.png`, `p2-05-assessment-hover.png`, `p2-06-quiz-list.png`,
+`p2-07-summary.png`, `p2-08-attempt.png`, `p2-09-submit.png`, `p2-10-results.png`,
+`p2-11-mobile-courses.png`.
+
+The `reference-*.png` files from phase 1 document the target layout and are kept for
+comparison.
