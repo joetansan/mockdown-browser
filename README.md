@@ -55,6 +55,12 @@ The quiz list always shows every quiz belonging to the course, whether or not it
 attempted. Once an attempt exists, `Feedback: On Attempt` becomes a link to the submissions
 page for that quiz.
 
+Each quiz row ends with a small `×` beside the title. Clicking it removes the quiz from this
+list and shows an **Undo** toast. Removal is local and reversible: the quiz file and its saved
+attempts are untouched, a direct link to the quiz still works, and a
+`1 removed quiz in this course. Restore` line appears under the tables so every removed quiz
+can be brought back.
+
 ---
 
 ## What is in the box
@@ -77,8 +83,13 @@ Mockdown Browser/
 │   ├── build-registry.mjs
 │   └── test-jsonc.mjs
 ├── screenshots/
-└── README.md
+├── README.md
+└── BRIEF*.md                  # local working notes — gitignored, not published
 ```
+
+`BRIEF*.md` files are local working notes from each build phase. They are covered by
+`.gitignore` and are **not** part of the published project; the published repository contains
+the app, the sample quizzes, the tools, the screenshots and this README.
 
 `assets/jsonc.js` is loaded with a normal `<script>` tag and is also `require()`d by the
 build script, so the app and the build use exactly one parser implementation.
@@ -297,6 +308,9 @@ into the dropdown.
   not pause it, and a throttled interval cannot make it drift.
 - During the attempt it displays as `H:MM:SS` (for example `0:37:00`). It turns amber under
   5:00 and red under 1:00, and announces those warnings in a live region.
+- The 22 px ring beside the clock is a **time-remaining dial**, driven by `remaining / total`,
+  not by answered questions. It drains as the countdown runs and uses the same colour states
+  as the clock: blue normally, amber under 5:00 and red under 1:00.
 - At zero the current answers are saved and submitted automatically.
 - Fractional limits show a real clock (for example `0:01:12` for `1.2`, `0:00:06` for `0.1`).
 
@@ -315,7 +329,9 @@ confirms. Focus is trapped in the dialog and the attempt underneath is inert.
 - Each review card is rendered in the same question order and option order the student saw.
 - The last submitted attempt is used for `#/results`, so the route is refresh-safe.
 - The submissions page lists every submitted attempt newest first with its percentage, plus
-  the highest-attempt overall grade. A quiz with no attempts shows `No attempts yet.`
+  the highest-attempt overall grade. Each Grade cell ends with a small `×`: one click deletes
+  that attempt and shows an **Undo** toast that restores it at its original position in the
+  list. A quiz with no attempts shows `No attempts yet.`
 - Opening `Attempt N` from the submissions page renders the same review UI from the stored
   history record. It honours the saved question and option order and is **read-only**: no
   retake and no self-mark toggles, because changing history would corrupt the record.
@@ -364,6 +380,7 @@ Lato without any network request.
 
 - `.gitignore` keeps the generated registry and personal study quizzes out of the repository:
   the generated file is rebuilt per machine, and personal files stay local.
+- The phase `BRIEF*.md` notes are gitignored local working notes, not published project files.
 - `node tools/build-registry.mjs --public` builds a registry from sample quizzes only.
 - Every course, name, role suffix, email, announcement and code in this repository's sample
   data is fictional. Avatar initials are **TT**; the test identity is
@@ -423,7 +440,7 @@ contain no `http://` or `https://` entries.
 
 ## Screenshots
 
-The current 1280×800 captures (420×800 for mobile) are:
+Unless noted, the current captures are 1280×800 (420×800 for mobile):
 
 `p2-01-courses-top.png`, `p2-02-courses-scrolled.png`, `p2-03-course-home-top.png`,
 `p2-04-course-home-scrolled.png`, `p2-05-assessment-hover.png`, `p2-06-quiz-list.png`,
@@ -436,8 +453,18 @@ Phase 3 adds:
 `p3-03-submissions.png`, `p3-04-attempt-detail.png`, `p3-05-attempt-left-nav.png`,
 `p3-06-attempt-mobile.png`.
 
-`p2-06-quiz-list.png`, `p2-08-attempt.png` and `p2-09-submit.png` were re-shot for the new
-feedback link and the focused attempt frame.
+In phase 3, `p2-06-quiz-list.png`, `p2-08-attempt.png` and `p2-09-submit.png` were re-shot for
+the new feedback link and the focused attempt frame.
+
+Phase 4 adds:
+
+`p4-01-quiz-removed-undo.png`, `p4-02-attempt-flagged.png`, `p4-03-timer-dial.png`.
+
+`p2-06-quiz-list.png`, `p3-01-quiz-list-two-quizzes.png`, `p3-02-quiz-list-after-attempt.png`,
+`p3-03-submissions.png`, `p3-05-attempt-left-nav.png` and `p3-06-attempt-mobile.png` were
+re-shot for the new `×` controls, the single bookmark and the 22 px timer dial.
+`p2-08-attempt.png` and `p2-09-submit.png` were refreshed for the same attempt-chrome changes.
+`p4-03-timer-dial.png` is cropped to the attempt title bar (1280×53).
 
 The `reference-*.png` files from phase 1 document the target layout and are kept for
 comparison.

@@ -9,7 +9,8 @@
   var LS = {
     custom: "mockdown.custom.v1",
     attempt: function (id) { return "mockdown.attempt.v1." + id; },
-    history: function (id) { return "mockdown.history.v1." + id; }
+    history: function (id) { return "mockdown.history.v1." + id; },
+    hidden: "mockdown.hidden.v1"
   };
   var DEFAULT_STUDENT = { name: "TEST TESTYMCFACE STU-TST", username: "251234A@test.edu.sg" };
   var SAVE_DELAY = 400;
@@ -166,11 +167,22 @@
     return hours === 1 ? "1 hour ago" : hours + " hours ago";
   }
 
-  function toast(message, type, duration) {
+  function toast(message, type, duration, action) {
     if (!toastRegion) return;
     var node = document.createElement("div");
     node.className = "toast " + (type || "info");
     node.textContent = message;
+    if (action && typeof action.onClick === "function") {
+      var actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = "toast-action";
+      actionBtn.textContent = action.label || "Undo";
+      actionBtn.addEventListener("click", function () {
+        node.remove();
+        action.onClick();
+      });
+      node.appendChild(actionBtn);
+    }
     toastRegion.appendChild(node);
     window.setTimeout(function () {
       node.style.opacity = "0";
@@ -514,8 +526,10 @@
 
   function quizzesForCourse(courseId) {
     var wanted = String(courseId || "").trim().toLowerCase();
+    var hidden = hiddenQuizIds();
     return libraryEntries().filter(function (entry) {
       var course = courseForQuiz(entry.quiz);
+      if (hidden.indexOf(String(entry.quiz.id)) !== -1) return false;
       return course.id.toLowerCase() === wanted;
     });
   }
@@ -723,6 +737,24 @@
 
   function writeHistory(quizId, history) {
     return writeJson(LS.history(quizId), history);
+  }
+
+  /* ---------- Removed quizzes ----------
+     Removing a quiz cannot delete the JSON file it came from, so a removal is
+     recorded locally and the quiz is filtered out of the list. It stays
+     restorable, and a direct link to it still works. */
+  function hiddenQuizIds() {
+    var raw = readJson(LS.hidden, []);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (id) { return typeof id === "string" && id; });
+  }
+
+  function setQuizHidden(quizId, hidden) {
+    var id = String(quizId);
+    var ids = hiddenQuizIds().filter(function (item) { return item !== id; });
+    if (hidden) ids.push(id);
+    writeJson(LS.hidden, ids);
+    return ids;
   }
 
   function answerPresent(question, value) {
@@ -1239,11 +1271,20 @@
     var currentRows = entries.map(function (entry) {
       var quiz = entry.quiz;
       return {
-        titleHtml: '<a class="quiz-title-link" href="' + quizHash(quiz.id) + '">' + escapeHtml(quiz.title) + '</a>',
+        titleHtml: '<span class="quiz-title-wrap">' +
+            '<a class="quiz-title-link" href="' + quizHash(quiz.id) + '">' + escapeHtml(quiz.title) + '</a>' +
+            '<button class="quiz-remove" type="button" data-remove-quiz="' + escapeHtml(quiz.id) + '" ' +
+              'aria-label="Remove ' + escapeHtml(quiz.title) + ' from the quiz list" ' +
+              'title="Remove this quiz">' + ICONS.close + '</button>' +
+          '</span>',
         statusHtml: quizListStatusHtml(entry, null),
         attempts: attemptsUsed(quiz) + " / " + attemptsDisplay(quiz)
       };
     });
+    var hiddenHere = hiddenQuizIds().filter(function (id) {
+      var hiddenEntry = findEntry(id);
+      return hiddenEntry && courseForQuiz(hiddenEntry.quiz).id.toLowerCase() === course.id.toLowerCase();
+    }).length;
     var futureRows = entries.length ? [{
       titleHtml: '<span class="quiz-title-future" aria-disabled="true">Sample Final Assessment</span>',
       statusHtml: quizListStatusHtml(null, {
@@ -1261,9 +1302,47 @@
             ? quizSectionHtml("Current Quizzes", currentRows) +
               quizSectionHtml("Future Quizzes", futureRows)
             : '<p class="quiz-empty">There are no quizzes for this course.</p>') +
+          (hiddenHere
+            ? '<p class="quiz-removed-note">' + hiddenHere + ' removed quiz' +
+                (hiddenHere === 1 ? '' : 'zes') + ' in this course. ' +
+                '<button class="linkish" type="button" id="restore-quizzes">Restore</button></p>'
+            : '') +
         '</div>' +
       '</main>';
     setupCourseNav();
+    setupQuizListActions(course);
+  }
+
+  function setupQuizListActions(course) {
+    var main = $("main");
+    if (!main) return;
+    main.addEventListener("click", function (event) {
+      var removeBtn = event.target.closest("[data-remove-quiz]");
+      if (removeBtn) {
+        var id = removeBtn.getAttribute("data-remove-quiz");
+        var entry = findEntry(id);
+        var title = entry ? entry.quiz.title : "this quiz";
+        setQuizHidden(id, true);
+        renderQuizList(course.id);
+        toast("Removed \u201C" + title + "\u201D from the quiz list.", "success", 8000, {
+          label: "Undo",
+          onClick: function () {
+            setQuizHidden(id, false);
+            renderQuizList(course.id);
+          }
+        });
+        return;
+      }
+      if (event.target.closest("#restore-quizzes")) {
+        hiddenQuizIds().forEach(function (hiddenId) {
+          var hiddenEntry = findEntry(hiddenId);
+          if (hiddenEntry && courseForQuiz(hiddenEntry.quiz).id.toLowerCase() === course.id.toLowerCase()) {
+            setQuizHidden(hiddenId, false);
+          }
+        });
+        renderQuizList(course.id);
+      }
+    });
   }
 
   /* ---------- Quiz submissions ---------- */
@@ -1283,10 +1362,16 @@
       return { number: index + 1, score: scores[index] };
     }).reverse();
     var body = rows.map(function (row) {
+      var record = history[row.number - 1];
       return '<tr>' +
         '<td><a class="submissions-attempt-link" href="' +
-          attemptDetailHash(quiz.id, history[row.number - 1].id) + '">Attempt ' + row.number + '</a></td>' +
-        '<td>' + Math.round(row.score.percent) + '%</td>' +
+          attemptDetailHash(quiz.id, record.id) + '">Attempt ' + row.number + '</a></td>' +
+        '<td class="submissions-grade-cell">' +
+          '<span>' + Math.round(row.score.percent) + '%</span>' +
+          '<button class="attempt-remove" type="button" data-remove-attempt="' + escapeHtml(record.id) + '" ' +
+            'aria-label="Delete attempt ' + row.number + '" title="Delete this attempt">' +
+            ICONS.close + '</button>' +
+        '</td>' +
       '</tr>';
     }).join("");
     if (!rows.length) {
@@ -1316,6 +1401,35 @@
         '</div>' +
       '</main>';
     setupCourseNav();
+    setupSubmissionActions(quiz);
+  }
+
+  function setupSubmissionActions(quiz) {
+    var main = $("main");
+    if (!main) return;
+    main.addEventListener("click", function (event) {
+      var btn = event.target.closest("[data-remove-attempt]");
+      if (!btn) return;
+      var attemptId = btn.getAttribute("data-remove-attempt");
+      var history = readHistory(quiz.id);
+      var removedIndex = -1;
+      history.forEach(function (item, i) {
+        if (item.id === attemptId) removedIndex = i;
+      });
+      var removedRecord = removedIndex >= 0 ? history[removedIndex] : null;
+      writeHistory(quiz.id, history.filter(function (item) { return item.id !== attemptId; }));
+      renderSubmissions(quiz.id);
+      toast("Attempt deleted.", "success", 8000, {
+        label: "Undo",
+        onClick: function () {
+          if (!removedRecord) return;
+          var restored = readHistory(quiz.id);
+          restored.splice(Math.min(removedIndex, restored.length), 0, removedRecord);
+          writeHistory(quiz.id, restored);
+          renderSubmissions(quiz.id);
+        }
+      });
+    });
   }
 
   /* ---------- Import report ---------- */
@@ -1628,10 +1742,10 @@
   }
 
   function progressIconHtml() {
-    var circumference = (2 * Math.PI * 6).toFixed(3);
-    return '<svg class="topbar-progress" viewBox="0 0 16 16" aria-hidden="true">' +
-      '<circle class="tp-track" cx="8" cy="8" r="6"></circle>' +
-      '<circle class="tp-fill" id="topbar-progress-fill" cx="8" cy="8" r="6" ' +
+    var circumference = (2 * Math.PI * 10).toFixed(3);
+    return '<svg class="topbar-progress" id="topbar-progress" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle class="tp-track" cx="12" cy="12" r="10"></circle>' +
+      '<circle class="tp-fill" id="topbar-progress-fill" cx="12" cy="12" r="10" ' +
         'stroke-dasharray="' + circumference + '" stroke-dashoffset="' + circumference + '"></circle>' +
     '</svg>';
   }
@@ -1892,12 +2006,6 @@
     var track = $("progress-track");
     if (track) track.setAttribute("aria-valuenow", String(answered));
 
-    var ring = $("topbar-progress-fill");
-    if (ring) {
-      var circumference = 2 * Math.PI * 6;
-      ring.setAttribute("stroke-dashoffset", String((circumference * (1 - answered / total)).toFixed(2)));
-    }
-
     var prev = $("prev-btn");
     if (prev) prev.disabled = index === 0;
     var next = $("next-btn");
@@ -1968,6 +2076,20 @@
     text.textContent = formatTimer(seconds);
     timerNode.classList.toggle("is-warning", remaining <= 300000 && remaining > 60000);
     timerNode.classList.toggle("is-danger", remaining <= 60000);
+
+    /* The ring beside the clock is a time-remaining dial: it empties as the
+       timer runs down, not as questions are answered. */
+    var ring = $("topbar-progress-fill");
+    var ringBox = $("topbar-progress");
+    if (ring && timer.total > 0) {
+      var ringCirc = 2 * Math.PI * 10;
+      var fraction = Math.max(0, Math.min(1, remaining / timer.total));
+      ring.setAttribute("stroke-dashoffset", String((ringCirc * (1 - fraction)).toFixed(2)));
+    }
+    if (ringBox) {
+      ringBox.classList.toggle("is-warning", remaining <= 300000 && remaining > 60000);
+      ringBox.classList.toggle("is-danger", remaining <= 60000);
+    }
     if (!timer.warnedFive && remaining <= 300000 && remaining > 0 && timer.total > 300000) {
       timer.warnedFive = true;
       if (live) live.textContent = "5 minutes remaining.";
