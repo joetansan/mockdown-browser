@@ -5,8 +5,9 @@
 Mockdown Browser is a small, offline, dependency-free course shell and quiz player for
 **Mockdown Institute** — a fictional institution. It recreates the *layout and interaction
 pattern* of a typical learning-management quiz flow: a course catalogue, a course home with
-announcements and a content navigator, a per-course quiz list, and the four quiz states
-(summary → attempt → submit → results).
+announcements and a content navigator, a per-course quiz list, and the quiz flow
+(summary → attempt → submit → results), plus a submissions list and read-only review of any
+past attempt.
 
 Everything runs in the browser. There is no server, no network request, no analytics, no CDN
 and no runtime build step.
@@ -41,12 +42,18 @@ supported. `file://` is the intended deployment mode.
 | `#/course/:courseId` | Course home |
 | `#/course/:courseId/quizzes` | Quiz list for that course |
 | `#/quiz/:quizId` | Quiz summary / start page |
-| `#/quiz/:quizId/attempt` | During quiz |
+| `#/quiz/:quizId/attempt` | During quiz (focused frame; no site header or course nav) |
 | `#/quiz/:quizId/submit` | Submit confirmation dialog over the attempt |
-| `#/quiz/:quizId/results` | Results and answer review |
+| `#/quiz/:quizId/results` | Results and answer review for the latest attempt |
+| `#/quiz/:quizId/submissions` | Every submitted attempt and the highest-attempt grade |
+| `#/quiz/:quizId/attempts/:attemptId` | Read-only review of one stored attempt, in its original shuffle |
 
 Refresh any quiz route and the saved attempt or result is restored from `localStorage`.
 The Back button retraces the same course → quiz path.
+
+The quiz list always shows every quiz belonging to the course, whether or not it has been
+attempted. Once an attempt exists, `Feedback: On Attempt` becomes a link to the submissions
+page for that quiz.
 
 ---
 
@@ -60,7 +67,7 @@ Mockdown Browser/
 │   ├── app.css
 │   ├── app.js
 │   ├── jsonc.js               # shared comment-tolerant parser
-│   └── fonts/                 # local BC Sans + Lato woff2 files
+│   └── fonts/                 # local Lato + BC Sans woff2 files
 ├── quizzes/
 │   ├── demo-5-questions.json
 │   ├── diagnostics-*.json      # three JSONC / fractional-timer fixtures
@@ -107,9 +114,9 @@ window.MOCKDOWN_COURSES = [ /* courses */ ];
 window.MOCKDOWN_REGISTRY = [ /* quizzes */ ];
 ```
 
-The quiz list for a course shows only that course's quizzes. `attemptsAllowed` may be
-`"Unlimited"`, a number, or `"No limit"`; the attempts-used figure is derived from the stored
-attempt history.
+The quiz list for a course shows only that course's quizzes, and it lists all of them
+regardless of attempts. `attemptsAllowed` may be **"Unlimited"**, a number, or **"No limit"**;
+the attempts-used figure is derived from the stored attempt history.
 
 ---
 
@@ -260,7 +267,7 @@ public build if you want your personal files back.
 | `Tab` / `Shift+Tab` | Normal focus movement; the submit dialog traps focus |
 | `Enter` / `Space` | Activate a course-nav menu button |
 | `ArrowDown` | Open a course-nav menu and focus its first available item |
-| `Esc` | Close a course-nav menu, the mobile Quiz Info drawer, or the submit dialog |
+| `Esc` | Close a course-nav menu or the submit dialog |
 | `1`–`6` | Select the option in that position on the current MCQ |
 | `←` / `→` | Previous / next question |
 | `S` | Save immediately |
@@ -288,9 +295,10 @@ into the dropdown.
 
 - The countdown is computed from `Date.now() - attempt.startedAt`. Backgrounding the tab does
   not pause it, and a throttled interval cannot make it drift.
-- It turns amber under 5:00 and red under 1:00, and announces those warnings in a live region.
+- During the attempt it displays as `H:MM:SS` (for example `0:37:00`). It turns amber under
+  5:00 and red under 1:00, and announces those warnings in a live region.
 - At zero the current answers are saved and submitted automatically.
-- Fractional limits show a real clock (for example `01:12` for `1.2`, `00:06` for `0.1`).
+- Fractional limits show a real clock (for example `0:01:12` for `1.2`, `0:00:06` for `0.1`).
 
 ### Submit warning
 
@@ -298,14 +306,22 @@ The submit dialog states how many questions have been answered, warns that unans
 questions will be marked incomplete, and reports flagged questions. `Esc` cancels and `Enter`
 confirms. Focus is trapped in the dialog and the attempt underneath is inert.
 
-### Results
+### Results, submissions and past attempts
 
 - The score is `earned / total`, with a percentage and a pass/fail chip against
   `passMarkPercent`.
 - MCQ marks are automatic and are resolved through the stored option shuffle. Written marks
-  are self-assessed full-or-zero and update the score immediately.
+  are self-assessed full-or-zero and update the score immediately on the results page.
 - Each review card is rendered in the same question order and option order the student saw.
 - The last submitted attempt is used for `#/results`, so the route is refresh-safe.
+- The submissions page lists every submitted attempt newest first with its percentage, plus
+  the highest-attempt overall grade. A quiz with no attempts shows `No attempts yet.`
+- Opening `Attempt N` from the submissions page renders the same review UI from the stored
+  history record. It honours the saved question and option order and is **read-only**: no
+  retake and no self-mark toggles, because changing history would corrupt the record.
+- The attempt page is a focused quiz frame (no site header or course nav). The question
+  navigator sits on the left in a three-column grid with a `✓`/`--` status line, and the timer
+  uses `H:MM:SS`.
 - A print stylesheet hides navigation and chrome.
 
 ### Accessibility
@@ -332,13 +348,15 @@ folder and this browser profile. Clearing site data deletes attempts and importe
 The real font files are bundled locally in `assets/fonts/` and declared with `@font-face` in
 `assets/app.css` (no CDN, no network):
 
-- **BC Sans** — weights 300, 400, 700 plus italics. © Province of British Columbia, used
+- **Lato** — weights 400 and 700. **Lato is the primary UI font.** © Łukasz Dziedzic, used
+  under the **SIL Open Font License 1.1**.
+- **BC Sans** — weights 300, 400, 700 plus italics. Kept as the fallback family so saved
+  layouts and any older text rendering stay consistent. © Province of British Columbia, used
   under the **Open Government Licence – British Columbia**.
-- **Lato** — weights 400 and 700, used for small utility text. © Łukasz Dziedzic, used under
-  the **SIL Open Font License 1.1**.
 
-The body stack is `"BC Sans", "Segoe UI", system-ui, sans-serif`. Both families load from
-`file://` via paths relative to `assets/app.css`.
+The body and utility stacks are `"Lato", "BC Sans", "Segoe UI", system-ui, sans-serif`. Both
+families load from `file://` via paths relative to `assets/app.css`, so the page resolves to
+Lato without any network request.
 
 ---
 
@@ -370,9 +388,12 @@ Manual smoke test:
 3. Open a quiz, start it, answer a question, wait for **Saved**, refresh. Confirm the answer,
    question number and randomisation order are unchanged.
 4. Complete and submit. Confirm the result score and the review order match what you saw.
-5. Retake. Confirm the question/option order can change and the timer restarts.
-6. Open the 10-second fixture and confirm it auto-submits at zero.
-7. Load a malformed JSONC file and confirm the import report includes a line number.
+5. Open **Assessment → Quizzes**, then follow **Feedback: On Attempt** to the submissions
+   page. Confirm every attempt is listed, the highest grade is shown, and **Attempt N** opens
+   the stored review in its original shuffled order with no self-mark controls.
+6. Retake. Confirm the question/option order can change and the timer restarts.
+7. Open the 10-second fixture and confirm it auto-submits at zero.
+8. Load a malformed JSONC file and confirm the import report includes a line number.
 
 The console should show no errors, and `performance.getEntriesByType("resource")` should
 contain no `http://` or `https://` entries.
@@ -408,6 +429,15 @@ The current 1280×800 captures (420×800 for mobile) are:
 `p2-04-course-home-scrolled.png`, `p2-05-assessment-hover.png`, `p2-06-quiz-list.png`,
 `p2-07-summary.png`, `p2-08-attempt.png`, `p2-09-submit.png`, `p2-10-results.png`,
 `p2-11-mobile-courses.png`.
+
+Phase 3 adds:
+
+`p3-01-quiz-list-two-quizzes.png`, `p3-02-quiz-list-after-attempt.png`,
+`p3-03-submissions.png`, `p3-04-attempt-detail.png`, `p3-05-attempt-left-nav.png`,
+`p3-06-attempt-mobile.png`.
+
+`p2-06-quiz-list.png`, `p2-08-attempt.png` and `p2-09-submit.png` were re-shot for the new
+feedback link and the focused attempt frame.
 
 The `reference-*.png` files from phase 1 document the target layout and are kept for
 comparison.

@@ -21,6 +21,7 @@
   var ICONS = {
     brand: icon("brand", 24), check: icon("check"), dash: icon("dash"),
     close: icon("close"), info: icon("info"), bookmark: icon("bookmark"),
+    bookmarkSolid: icon("bookmark-solid"),
     radio: icon("radio"), cross: icon("cross"),
     grid: icon("grid"), chat: icon("chat"), bell: icon("bell"),
     more: icon("more"), gear: icon("gear"), chevronDown: icon("chevron-down"),
@@ -42,7 +43,6 @@
     timer: null,
     saveTimer: null,
     saveStatus: "notsaved",
-    infoOpen: true,
     finishing: false,
     importErrors: [],
     courseNavCleanup: null
@@ -183,6 +183,10 @@
   function attemptHash(id) { return quizHash(id) + "/attempt"; }
   function submitHash(id) { return quizHash(id) + "/submit"; }
   function resultsHash(id) { return quizHash(id) + "/results"; }
+  function submissionsHash(id) { return quizHash(id) + "/submissions"; }
+  function attemptDetailHash(quizId, attemptId) {
+    return quizHash(quizId) + "/attempts/" + encodeURIComponent(attemptId);
+  }
   function courseHash(id) { return "#/course/" + encodeURIComponent(id); }
   function courseQuizzesHash(id) { return courseHash(id) + "/quizzes"; }
 
@@ -191,11 +195,23 @@
     return Number.isFinite(value) && value > 0 ? Math.max(1, Math.round(value * 60)) : 0;
   }
 
-  function formatClock(seconds) {
+  function formatTimer(seconds) {
     var whole = Math.max(0, Math.round(Number(seconds) || 0));
-    var minutes = Math.floor(whole / 60);
+    var hours = Math.floor(whole / 3600);
+    var minutes = Math.floor((whole % 3600) / 60);
     var secs = whole % 60;
-    return String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    return hours + ":" + String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+  }
+
+  function formatLongDate(timestamp) {
+    try {
+      var date = new Date(timestamp);
+      var day = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      var time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+      return day + ", " + time;
+    } catch (error) {
+      return formatDate(timestamp);
+    }
   }
 
   function timeLimitText(minutes) {
@@ -997,11 +1013,17 @@
     }
     if (parts[0] !== "quiz" || !parts[1]) return { name: "notfound" };
     var tail = parts[2] || "";
-    if (parts.length > 3) return { name: "notfound" };
-    if (!tail) return { name: "before", id: id };
+    if (!tail && parts.length === 2) return { name: "before", id: id };
+    if (parts.length === 4 && tail === "attempts" && parts[3]) {
+      var attemptId = parts[3];
+      try { attemptId = decodeURIComponent(parts[3]); } catch (error) { attemptId = parts[3]; }
+      return { name: "attemptDetail", id: id, attemptId: attemptId };
+    }
+    if (parts.length !== 3) return { name: "notfound" };
     if (tail === "attempt") return { name: "attempt", id: id };
     if (tail === "submit") return { name: "submit", id: id };
     if (tail === "results") return { name: "results", id: id };
+    if (tail === "submissions") return { name: "submissions", id: id };
     return { name: "notfound" };
   }
 
@@ -1013,6 +1035,7 @@
       state.courseNavCleanup = null;
     }
     document.body.classList.remove("modal-open");
+    document.body.classList.remove("attempt-mode");
     state.quiz = null;
     state.course = null;
     state.attempt = null;
@@ -1028,6 +1051,8 @@
       else if (state.route.name === "attempt") renderAttempt(state.route.id, false);
       else if (state.route.name === "submit") renderAttempt(state.route.id, true);
       else if (state.route.name === "results") renderResults(state.route.id);
+      else if (state.route.name === "submissions") renderSubmissions(state.route.id);
+      else if (state.route.name === "attemptDetail") renderAttemptDetail(state.route.id, state.route.attemptId);
       else renderNotFound();
     } catch (error) {
       console.error(error);
@@ -1181,7 +1206,10 @@
       return '<span class="quiz-due">' + escapeHtml(future.due) + '</span>' +
         '<span class="quiz-availability">' + escapeHtml(future.available) + '</span>';
     }
-    return '<span class="quiz-feedback">Feedback: On Attempt</span>';
+    if (!entry || !entry.quiz || !attemptsUsed(entry.quiz)) {
+      return '<span class="quiz-feedback is-inert" aria-disabled="true">Feedback: On Attempt</span>';
+    }
+    return '<a class="quiz-feedback" href="' + submissionsHash(entry.quiz.id) + '">Feedback: On Attempt</a>';
   }
 
   function quizSectionHtml(title, rows, emptyMessage) {
@@ -1208,9 +1236,7 @@
     if (!course) return renderNotFound();
     document.title = "Quiz List — " + courseTitle(course);
     var entries = quizzesForCourse(course.id);
-    var currentEntries = entries.filter(function (entry) { return attemptsUsed(entry.quiz) > 0; });
-    if (!currentEntries.length) currentEntries = entries;
-    var currentRows = currentEntries.map(function (entry) {
+    var currentRows = entries.map(function (entry) {
       var quiz = entry.quiz;
       return {
         titleHtml: '<a class="quiz-title-link" href="' + quizHash(quiz.id) + '">' + escapeHtml(quiz.title) + '</a>',
@@ -1235,6 +1261,58 @@
             ? quizSectionHtml("Current Quizzes", currentRows) +
               quizSectionHtml("Future Quizzes", futureRows)
             : '<p class="quiz-empty">There are no quizzes for this course.</p>') +
+        '</div>' +
+      '</main>';
+    setupCourseNav();
+  }
+
+  /* ---------- Quiz submissions ---------- */
+  function renderSubmissions(id) {
+    var entry = findEntry(id);
+    if (!entry) return renderNotFound();
+    var quiz = entry.quiz;
+    var problems = entry.problems || validateQuiz(quiz);
+    if (problems.length) return renderInvalidQuiz(quiz, problems);
+    var course = courseForQuiz(quiz);
+    var history = readHistory(quiz.id);
+    var scores = history.map(function (item) { return computeScore(quiz, item); });
+    var highest = scores.reduce(function (best, score) {
+      return !best || score.percent > best.percent ? score : best;
+    }, null);
+    var rows = history.map(function (item, index) {
+      return { number: index + 1, score: scores[index] };
+    }).reverse();
+    var body = rows.map(function (row) {
+      return '<tr>' +
+        '<td><a class="submissions-attempt-link" href="' +
+          attemptDetailHash(quiz.id, history[row.number - 1].id) + '">Attempt ' + row.number + '</a></td>' +
+        '<td>' + Math.round(row.score.percent) + '%</td>' +
+      '</tr>';
+    }).join("");
+    if (!rows.length) {
+      body = '<tr><td class="submissions-empty" colspan="2">No attempts yet.</td></tr>';
+    } else {
+      body += '<tr class="submissions-overall">' +
+        '<td class="submissions-overall-label"><strong>Overall Grade</strong> (highest attempt):</td>' +
+        '<td>' + Math.round(highest.percent) + '%</td>' +
+      '</tr>';
+    }
+    document.title = "Quiz Submissions - " + quiz.title + " — Mockdown Browser";
+    app.innerHTML = siteHeader(course) + courseNav(course) +
+      '<main id="main" class="submissions-page" tabindex="-1">' +
+        '<div class="submissions-inner">' +
+          breadcrumbs([
+            { label: "Quiz List", href: courseQuizzesHash(course.id) },
+            { label: "Submissions" }
+          ]) +
+          '<h1 class="submissions-title">Quiz Submissions – ' + escapeHtml(quiz.title) +
+            '<span class="submissions-chevron" aria-hidden="true">›</span></h1>' +
+          '<table class="submissions-table">' +
+            '<thead><tr><th scope="col">Individual Attempts</th><th scope="col">Grade</th></tr></thead>' +
+            '<tbody>' + body + '</tbody>' +
+          '</table>' +
+          '<p class="submissions-foot"><a class="btn secondary" href="' + courseQuizzesHash(course.id) +
+            '">Back to Quiz List</a></p>' +
         '</div>' +
       '</main>';
     setupCourseNav();
@@ -1497,7 +1575,6 @@
     state.quiz = quiz;
     state.course = courseForQuiz(quiz);
     state.attempt = attempt;
-    state.infoOpen = window.matchMedia("(min-width: 1121px)").matches;
     document.title = quiz.title + " — Mockdown Browser";
     renderAttemptView(modal);
   }
@@ -1505,24 +1582,22 @@
   function renderAttemptView(modal) {
     var quiz = state.quiz;
     var attempt = state.attempt;
-    var infoClasses = "attempt-layout" + (state.infoOpen ? "" : " is-info-closed");
     var modalHtml = modal ? submitDialogHtml(quiz, attempt) : "";
+    document.body.classList.add("attempt-mode");
 
     app.innerHTML = '<div class="attempt-page">' +
       '<div id="attempt-underlay"' + (modal ? ' inert aria-hidden="true"' : '') + '>' +
-        siteHeader(state.course) + courseNav(state.course) +
         '<header class="quiz-topbar">' +
           '<h1 class="quiz-topbar-title" title="' + escapeHtml(quiz.title) + '">' + escapeHtml(quiz.title) + '</h1>' +
           '<div class="quiz-topbar-tools">' +
+            progressIconHtml() +
             timerHtml(quiz) +
-            '<button class="icon-btn" type="button" id="info-toggle" aria-expanded="' + (state.infoOpen ? "true" : "false") +
-              '" aria-controls="quiz-info" aria-label="' + (state.infoOpen ? "Hide quiz info" : "Show quiz info") +
-              '" title="Quiz info">' + ICONS.info + '</button>' +
-            '<a class="icon-btn" href="' + quizHash(quiz.id) + '" aria-label="Close this quiz" ' +
+            '<a class="quiz-close" id="quiz-close" href="' + quizHash(quiz.id) + '" aria-label="Close this quiz" ' +
               'title="Close quiz — answers are saved">' + ICONS.close + '</a>' +
           '</div>' +
         '</header>' +
-        '<div class="' + infoClasses + '" id="attempt-layout">' +
+        '<div class="attempt-layout" id="attempt-layout">' +
+          navPanelHtml(quiz, attempt) +
           '<main id="main" class="attempt-main" tabindex="-1">' +
             '<div class="question-region" id="question-region"></div>' +
             '<div class="attempt-progress">' +
@@ -1539,8 +1614,6 @@
               '<button class="btn primary" type="button" id="submit-btn" hidden>Go to Submit Quiz</button>' +
             '</div>' +
           '</main>' +
-          infoPanelHtml(quiz, attempt) +
-          '<div class="drawer-scrim" id="drawer-scrim"></div>' +
         '</div>' +
       '</div>' + modalHtml +
       '<p class="sr-only" id="timer-live" aria-live="assertive"></p>' +
@@ -1548,44 +1621,37 @@
     '</div>';
 
     bindAttempt();
-    setupCourseNav();
     renderQuestionInto();
     updateChrome();
     startTimer(quiz, attempt);
     if (modal) setupSubmitDialog();
   }
 
+  function progressIconHtml() {
+    var circumference = (2 * Math.PI * 6).toFixed(3);
+    return '<svg class="topbar-progress" viewBox="0 0 16 16" aria-hidden="true">' +
+      '<circle class="tp-track" cx="8" cy="8" r="6"></circle>' +
+      '<circle class="tp-fill" id="topbar-progress-fill" cx="8" cy="8" r="6" ' +
+        'stroke-dasharray="' + circumference + '" stroke-dashoffset="' + circumference + '"></circle>' +
+    '</svg>';
+  }
+
   function timerHtml(quiz) {
-    var circumference = (2 * Math.PI * 10).toFixed(3);
     return '<div class="quiz-timer" id="quiz-timer" role="timer" aria-live="off" ' +
       'aria-label="' + escapeHtml(timeLimitText(quiz.timeLimitMinutes)) + ' time limit">' +
-      '<svg class="timer-ring" viewBox="0 0 24 24" aria-hidden="true">' +
-        '<circle class="ring-track" cx="12" cy="12" r="10"></circle>' +
-        '<circle class="ring-fill" id="timer-ring-fill" cx="12" cy="12" r="10" ' +
-          'stroke-dasharray="' + circumference + '" stroke-dashoffset="0"></circle>' +
-      '</svg>' +
-      '<span class="timer-text" id="timer-text">' + formatClock(totalSeconds(quiz.timeLimitMinutes)) + '</span>' +
+      '<span class="timer-text" id="timer-text">' + formatTimer(totalSeconds(quiz.timeLimitMinutes)) + '</span>' +
       '<span class="timer-label">remaining</span>' +
     '</div>';
   }
 
-  function infoPanelHtml(quiz, attempt) {
+  function navPanelHtml(quiz, attempt) {
+    var total = quiz.questions.length;
     var answered = countAnswered(quiz, attempt);
-    return '<aside class="quiz-info" id="quiz-info" aria-label="Quiz information">' +
-      '<div class="quiz-info-head"><h2>Quiz Info</h2>' +
-        '<button class="icon-btn info-close" type="button" id="info-close" aria-label="Close quiz info">' +
-          ICONS.close + '</button></div>' +
-      '<h3>Question Navigation</h3>' +
+    return '<aside class="quiz-nav-panel" aria-label="Question navigation">' +
       '<p class="page-label"><strong>Page 1:</strong></p>' +
-      '<div class="question-nav" id="question-nav" aria-label="Question navigation">' +
+      '<div class="question-nav" id="question-nav">' +
         navButtonsHtml(quiz, attempt) + '</div>' +
-      '<h3>Quiz Information</h3>' +
-      '<dl class="info-list">' +
-        '<div><dt>Time limit</dt><dd>' + escapeHtml(timeLimitText(quiz.timeLimitMinutes)) + '</dd></div>' +
-        '<div><dt>Questions answered</dt><dd id="info-answered">' + answered + " of " + quiz.questions.length + '</dd></div>' +
-        '<div><dt>Points</dt><dd>' + formatPoints(questionPoints(quiz)) + ' total</dd></div>' +
-        '<div><dt>Attempt</dt><dd>' + (readHistory(quiz.id).length + 1) + '</dd></div>' +
-      '</dl>' +
+      '<p class="nav-answered" id="nav-answered">' + answered + ' of ' + total + ' answered</p>' +
     '</aside>';
   }
 
@@ -1599,7 +1665,10 @@
         (current ? " is-current" : "") + '" type="button" data-jump="' + displayIndex + '"' +
         (current ? ' aria-current="step"' : "") +
         ' aria-label="Question ' + (displayIndex + 1) + (answered ? ", answered" : ", unanswered") +
-        (flagged ? ", flagged" : "") + (current ? ", current" : "") + '">' + (displayIndex + 1) + '</button>';
+        (flagged ? ", flagged" : "") + (current ? ", current" : "") + '">' +
+        '<span class="qnav-num">' + (displayIndex + 1) + '</span>' +
+        '<span class="qnav-status" aria-hidden="true">' + (answered ? "✓" : "--") + '</span>' +
+      '</button>';
     }).join("");
   }
 
@@ -1653,7 +1722,10 @@
         '<button class="flag-btn' + (flagged ? " is-flagged" : "") + '" type="button" id="flag-btn" ' +
           'aria-pressed="' + (flagged ? "true" : "false") + '" aria-label="' +
           (flagged ? "Remove flag from question " : "Flag question ") + (displayIndex + 1) + '" title="' +
-          (flagged ? "Remove flag" : "Flag for review") + '">' + ICONS.bookmark + '</button>' +
+          (flagged ? "Remove flag" : "Flag for review") + '">' +
+          '<span class="flag-icon flag-icon-outline">' + ICONS.bookmark + '</span>' +
+          '<span class="flag-icon flag-icon-solid">' + ICONS.bookmarkSolid + '</span>' +
+        '</button>' +
       '</div>' +
       '<div class="question-stem">' + renderMarkdown(question.stem) + '</div>' +
       body +
@@ -1737,11 +1809,8 @@
       go(submitHash(quiz.id));
     });
     $("save-btn").addEventListener("click", function () { saveNow(true); });
-
-    $("info-toggle").addEventListener("click", toggleInfo);
-    var infoClose = $("info-close");
-    if (infoClose) infoClose.addEventListener("click", toggleInfo);
-    $("drawer-scrim").addEventListener("click", closeInfo);
+    var close = $("quiz-close");
+    if (close) close.addEventListener("click", function () { saveNow(false); });
 
     $("question-nav").addEventListener("click", function (event) {
       var button = event.target.closest("[data-jump]");
@@ -1760,7 +1829,6 @@
     persistAttempt(quiz.id, attempt);
     renderQuestionInto();
     updateChrome();
-    if (window.matchMedia("(max-width: 1120px)").matches) closeInfo();
     window.scrollTo(0, 0);
     var heading = $("question-title");
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
@@ -1824,6 +1892,12 @@
     var track = $("progress-track");
     if (track) track.setAttribute("aria-valuenow", String(answered));
 
+    var ring = $("topbar-progress-fill");
+    if (ring) {
+      var circumference = 2 * Math.PI * 6;
+      ring.setAttribute("stroke-dashoffset", String((circumference * (1 - answered / total)).toFixed(2)));
+    }
+
     var prev = $("prev-btn");
     if (prev) prev.disabled = index === 0;
     var next = $("next-btn");
@@ -1844,6 +1918,8 @@
         button.classList.toggle("is-answered", isAnswered);
         button.classList.toggle("is-flagged", flagged);
         button.classList.toggle("is-current", isCurrent);
+        var status = button.querySelector(".qnav-status");
+        if (status) status.textContent = isAnswered ? "✓" : "--";
         if (isCurrent) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
         button.setAttribute("aria-label", "Question " + (i + 1) +
@@ -1851,63 +1927,8 @@
           (isCurrent ? ", current" : ""));
       });
     }
-    var infoAnswered = $("info-answered");
-    if (infoAnswered) infoAnswered.textContent = answered + " of " + total;
-  }
-
-  function toggleInfo() {
-    var layout = $("attempt-layout");
-    var button = $("info-toggle");
-    if (!layout || !button) return;
-    var mobile = window.matchMedia("(max-width: 1120px)").matches;
-    if (mobile) {
-      var open = !layout.classList.contains("is-drawer-open");
-      layout.classList.toggle("is-drawer-open", open);
-      layout.classList.toggle("is-info-closed", !open);
-      state.infoOpen = open;
-      button.setAttribute("aria-expanded", open ? "true" : "false");
-      button.setAttribute("aria-label", open ? "Hide quiz info" : "Show quiz info");
-      if (open) {
-        var close = $("info-close");
-        if (close) window.setTimeout(function () { close.focus(); }, 30);
-      }
-    } else {
-      var closed = layout.classList.toggle("is-info-closed");
-      layout.classList.remove("is-drawer-open");
-      state.infoOpen = !closed;
-      button.setAttribute("aria-expanded", closed ? "false" : "true");
-      button.setAttribute("aria-label", closed ? "Show quiz info" : "Hide quiz info");
-    }
-  }
-
-  function closeInfo() {
-    var layout = $("attempt-layout");
-    var button = $("info-toggle");
-    if (!layout) return;
-    layout.classList.remove("is-drawer-open");
-    if (window.matchMedia("(max-width: 1120px)").matches) layout.classList.add("is-info-closed");
-    state.infoOpen = false;
-    if (button) {
-      button.setAttribute("aria-expanded", "false");
-      button.setAttribute("aria-label", "Show quiz info");
-      button.focus();
-    }
-  }
-
-  function syncInfoLayout() {
-    var layout = $("attempt-layout");
-    if (!layout) return;
-    var mobile = window.matchMedia("(max-width: 1120px)").matches;
-    if (mobile && state.infoOpen) {
-      layout.classList.add("is-drawer-open");
-      layout.classList.remove("is-info-closed");
-    } else if (mobile) {
-      layout.classList.remove("is-drawer-open");
-      layout.classList.add("is-info-closed");
-    } else {
-      layout.classList.remove("is-drawer-open");
-      layout.classList.toggle("is-info-closed", !state.infoOpen);
-    }
+    var navAnswered = $("nav-answered");
+    if (navAnswered) navAnswered.textContent = answered + " of " + total + " answered";
   }
 
   /* ---------- Timer ---------- */
@@ -1938,22 +1959,15 @@
     var remaining = Math.max(0, Math.min(timer.total, timer.deadline - Date.now()));
     var text = $("timer-text");
     var timerNode = $("quiz-timer");
-    var ring = $("timer-ring-fill");
     var live = $("timer-live");
     if (!text || !timerNode) {
       stopTimer();
       return;
     }
     var seconds = Math.ceil(remaining / 1000);
-    var minutes = Math.floor(seconds / 60);
-    var secs = seconds % 60;
-    text.textContent = String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    text.textContent = formatTimer(seconds);
     timerNode.classList.toggle("is-warning", remaining <= 300000 && remaining > 60000);
     timerNode.classList.toggle("is-danger", remaining <= 60000);
-    if (ring) {
-      var circumference = 2 * Math.PI * 10;
-      ring.setAttribute("stroke-dashoffset", String((circumference * (1 - remaining / timer.total)).toFixed(2)));
-    }
     if (!timer.warnedFive && remaining <= 300000 && remaining > 0 && timer.total > 300000) {
       timer.warnedFive = true;
       if (live) live.textContent = "5 minutes remaining.";
@@ -2086,36 +2100,108 @@
     state.course = course;
     state.resultEntry = attempt;
     document.title = "Results - " + quiz.title + " — Mockdown Browser";
-    var score = computeScore(quiz, attempt);
-    var attemptNumber = history.length;
+    renderReviewView({
+      quiz: quiz,
+      course: course,
+      attempt: attempt,
+      attemptNumber: history.length,
+      history: history,
+      readOnly: false
+    });
+  }
 
-    app.innerHTML = siteHeader(course) + courseNav(course) +
-      '<main id="main" class="results-page" tabindex="-1">' +
-        breadcrumbs([
+  function renderAttemptDetail(id, attemptId) {
+    var entry = findEntry(id);
+    if (!entry) return renderNotFound();
+    var quiz = entry.quiz;
+    var problems = entry.problems || validateQuiz(quiz);
+    if (problems.length) return renderInvalidQuiz(quiz, problems);
+    var history = readHistory(quiz.id);
+    var position = history.findIndex(function (item) { return item.id === attemptId; });
+    if (position === -1) return renderNotFound();
+    var attempt = history[position];
+    ensureLayout(quiz, attempt);
+    var course = courseForQuiz(quiz);
+    state.quiz = quiz;
+    state.course = course;
+    state.resultEntry = attempt;
+    document.title = "Attempt " + (position + 1) + " - " + quiz.title + " — Mockdown Browser";
+    renderReviewView({
+      quiz: quiz,
+      course: course,
+      attempt: attempt,
+      attemptNumber: position + 1,
+      history: history,
+      readOnly: true
+    });
+  }
+
+  function renderReviewView(options) {
+    var quiz = options.quiz;
+    var course = options.course;
+    var attempt = options.attempt;
+    var attemptNumber = options.attemptNumber;
+    var history = options.history;
+    var readOnly = options.readOnly === true;
+    var score = computeScore(quiz, attempt);
+    var crumbs = readOnly
+      ? [
+          { label: "Courses", href: "#/" },
+          { label: course.code, href: courseHash(course.id) },
+          { label: "Quiz List", href: courseQuizzesHash(course.id) },
+          { label: "Submissions", href: submissionsHash(quiz.id) },
+          { label: "Attempt " + attemptNumber }
+        ]
+      : [
           { label: "Courses", href: "#/" },
           { label: course.code, href: courseHash(course.id) },
           { label: "Quiz List", href: courseQuizzesHash(course.id) },
           { label: "Results" }
-        ]) +
-        '<section class="submission-banner">' +
+        ];
+    var banner = readOnly
+      ? '<section class="submission-banner">' +
+          submissionIcon() +
+          '<div><p class="eyebrow">Attempt review</p>' +
+            '<h1>Attempt ' + attemptNumber + ' review</h1>' +
+            '<p class="sub-title">' + escapeHtml(quiz.title) + '</p>' +
+            '<p class="attempt-meta">Attempt ' + attemptNumber + ' · submitted ' +
+              escapeHtml(formatLongDate(attempt.submittedAt)) +
+              ' · <span class="attempt-percent">' + Math.round(score.percent) + '%</span></p></div>' +
+        '</section>'
+      : '<section class="submission-banner">' +
           submissionIcon() +
           '<div><p class="eyebrow">Submission complete</p>' +
             '<h1>Quiz submitted — Attempt ' + attemptNumber + '</h1>' +
             '<p class="sub-title">' + escapeHtml(quiz.title) + ' · submitted ' + escapeHtml(formatDate(attempt.submittedAt)) +
               (attempt.autoSubmitted ? ' · auto-submitted when the timer expired' : '') + '</p></div>' +
-        '</section>' +
-        scoreCardHtml(quiz, score) +
-        resultsActionsHtml(quiz, history) +
+        '</section>';
+    var actions = readOnly
+      ? '<div class="results-actions">' +
+          '<a class="btn secondary" href="' + submissionsHash(quiz.id) + '">Back to Submissions</a>' +
+        '</div>'
+      : resultsActionsHtml(quiz, history);
+    var reviewNote = readOnly
+      ? 'Multiple-choice answers are marked automatically. Written answers were self-assessed when the attempt was submitted.'
+      : 'Multiple-choice answers are marked automatically. Written answers are self-assessed.';
+
+    app.innerHTML = siteHeader(course) + courseNav(course) +
+      '<main id="main" class="results-page' + (readOnly ? ' is-readonly' : '') + '" tabindex="-1">' +
+        breadcrumbs(crumbs) +
+        banner +
+        scoreCardHtml(quiz, score, readOnly) +
+        actions +
         '<div class="review-heading"><h2>Question review</h2>' +
-          '<p>Multiple-choice answers are marked automatically. Written answers are self-assessed.</p></div>' +
+          '<p>' + reviewNote + '</p></div>' +
         '<div class="review-list" id="review-list">' +
           paperOrder(quiz, attempt).map(function (originalIndex, displayIndex) {
-            return reviewCardHtml(quiz, attempt, originalIndex, score, displayIndex + 1);
+            return reviewCardHtml(quiz, attempt, originalIndex, score, displayIndex + 1, readOnly);
           }).join("") +
         '</div>' +
       '</main>';
 
     setupCourseNav();
+    if (readOnly) return;
+
     var retake = $("retake-quiz");
     if (retake) retake.addEventListener("click", function () {
       if (readHistory(quiz.id).length >= attemptsLimit(quiz)) {
@@ -2143,9 +2229,13 @@
       }
       var card = button.closest(".review-card");
       if (card) {
-        var position = paperOrder(quiz, state.resultEntry).indexOf(index);
+        var order = paperOrder(quiz, state.resultEntry);
+        var displayIndex = -1;
+        for (var i = 0; i < order.length; i += 1) {
+          if (order[i] === index) { displayIndex = i; break; }
+        }
         card.outerHTML = reviewCardHtml(quiz, state.resultEntry, index,
-          computeScore(quiz, state.resultEntry), position + 1);
+          computeScore(quiz, state.resultEntry), displayIndex + 1, false);
       }
       updateScoreSummary(quiz, state.resultEntry);
       var fresh = document.querySelector('[data-review-index="' + index + '"] [data-self-mark="' + (value ? "yes" : "no") + '"]');
@@ -2175,7 +2265,8 @@
     return '<svg class="submission-icon" viewBox="0 0 144 144" aria-hidden="true"><use href="#i-submission"/></svg>';
   }
 
-  function scoreCardHtml(quiz, score) {
+  function scoreCardHtml(quiz, score, readOnly) {
+    var note = readOnly ? lockedSelfMarkNote(score) : selfMarkNote(score);
     return '<section class="score-card" aria-label="Score summary">' +
       '<div class="score-main">' +
         '<div class="score-big"><span data-score-earned>' + formatPoints(score.earned) + '</span>' +
@@ -2190,8 +2281,13 @@
         '<div><dt>Written (self-marked)</dt><dd><span data-score-written>' + formatPoints(score.writtenEarned) + ' / ' +
           formatPoints(score.writtenMax) + '</span></dd></div>' +
       '</dl>' +
-      '<p class="self-mark-note" data-self-note>' + selfMarkNote(score) + '</p>' +
+      '<p class="self-mark-note" data-self-note>' + note + '</p>' +
     '</section>';
+  }
+
+  function lockedSelfMarkNote(score) {
+    if (!score.writtenCount) return "This paper has no written responses, so every mark is automatic.";
+    return "Written answers were self-assessed for this attempt. Self-marks are locked in a past attempt.";
   }
 
   function selfMarkNote(score) {
@@ -2233,7 +2329,7 @@
     }
   }
 
-  function reviewCardHtml(quiz, entry, index, score, displayNumber) {
+  function reviewCardHtml(quiz, entry, index, score, displayNumber, readOnly) {
     var question = quiz.questions[index];
     var answer = entry.answers[String(index)];
     var mark = entry.selfMarks[String(index)];
@@ -2258,7 +2354,7 @@
 
     var body = question.type === "mcq"
       ? reviewOptionsHtml(question, answer, optionOrderFor(quiz, entry, index))
-      : writtenReviewHtml(question, answer, index, mark);
+      : writtenReviewHtml(question, answer, index, mark, readOnly);
 
     var explanation = typeof question.explanation === "string" && question.explanation.trim()
       ? '<div class="explanation"><h4>Explanation</h4>' + renderMarkdown(question.explanation) + '</div>'
@@ -2294,7 +2390,7 @@
     }).join("") + '</div>';
   }
 
-  function writtenReviewHtml(question, answer, index, mark) {
+  function writtenReviewHtml(question, answer, index, mark, readOnly) {
     var value = typeof answer === "string" ? answer : "";
     var keywordHtml = "";
     if (Array.isArray(question.keywords) && question.keywords.length) {
@@ -2312,14 +2408,19 @@
         '</div></div>' +
       '<div class="answer-block model"><h4>Model answer</h4><div class="answer-text">' +
         renderMarkdown(question.modelAnswer) + '</div></div>' +
-      '<div class="self-mark"><span>Self-mark:</span>' +
-        '<button type="button" data-self-mark="yes" data-index="' + index + '" aria-pressed="' +
-          (mark === true ? "true" : "false") + '"' + (mark === true ? ' class="is-active"' : "") +
-          '>I got this ✓</button>' +
-        '<button type="button" data-self-mark="no" data-index="' + index + '" aria-pressed="' +
-          (mark === false ? "true" : "false") + '"' + (mark === false ? ' class="is-active"' : "") +
-          '>I missed this ✗</button>' +
-      '</div>' + keywordHtml;
+      (readOnly
+        ? '<p class="readonly-mark">' + (mark === true ? 'Self-marked correct when this attempt was reviewed.' :
+            mark === false ? 'Self-marked missed when this attempt was reviewed.' :
+            'This written answer was not self-marked.') + '</p>'
+        : '<div class="self-mark"><span>Self-mark:</span>' +
+            '<button type="button" data-self-mark="yes" data-index="' + index + '" aria-pressed="' +
+              (mark === true ? "true" : "false") + '"' + (mark === true ? ' class="is-active"' : "") +
+              '>I got this ✓</button>' +
+            '<button type="button" data-self-mark="no" data-index="' + index + '" aria-pressed="' +
+              (mark === false ? "true" : "false") + '"' + (mark === false ? ' class="is-active"' : "") +
+              '>I missed this ✗</button>' +
+          '</div>') +
+      keywordHtml;
   }
 
   /* ---------- Global events ---------- */
@@ -2357,14 +2458,6 @@
 
   function onGlobalKeydown(event) {
     if (event.defaultPrevented) return;
-    if (event.key === "Escape" && state.route && state.route.name === "attempt") {
-      var layout = $("attempt-layout");
-      if (layout && layout.classList.contains("is-drawer-open")) {
-        event.preventDefault();
-        closeInfo();
-        return;
-      }
-    }
     if (!state.route || state.route.name !== "attempt") return;
     if (document.body.classList.contains("modal-open")) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -2417,7 +2510,6 @@
     setupDropZone();
     document.addEventListener("keydown", onGlobalKeydown);
     window.addEventListener("hashchange", render);
-    window.addEventListener("resize", syncInfoLayout, { passive: true });
     window.addEventListener("pagehide", flushPendingSave);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") flushPendingSave();
@@ -2431,7 +2523,7 @@
 
   // Exposed only for the screenshot/demo workflow and for debugging from the console.
   window.MockdownBrowser = {
-    version: "2.0.0",
+    version: "3.0.0",
     getState: function () { return state; },
     computeScore: computeScore,
     validateQuiz: function (raw) { return validateQuiz(normalizeQuiz(raw)); },
