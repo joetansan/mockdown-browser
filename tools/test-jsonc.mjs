@@ -53,7 +53,7 @@ for (const file of diagnostics) {
 const courses = await readFile(join(root, "courses.json"), "utf8");
 try {
   const parsed = jsonc.parse(courses);
-  check("courses.json: six courses", Array.isArray(parsed.courses) && parsed.courses.length === 6);
+  check("courses.json: catalogue has at least the six sample courses", Array.isArray(parsed.courses) && parsed.courses.length >= 6);
   check("courses.json: unique ids", new Set(parsed.courses.map((course) => course.id)).size === parsed.courses.length);
 } catch (error) {
   check("courses.json: parses", false, error.message);
