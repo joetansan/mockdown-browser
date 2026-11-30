@@ -449,7 +449,7 @@ Unless noted, the current captures are 1280×800 (420×800 for mobile):
 
 Phase 3 adds:
 
-`p3-01-quiz-list-two-quizzes.png`, `p3-02-quiz-list-after-attempt.png`,
+`p3-01-quiz-list-before-attempt.png`, `p3-02-quiz-list-after-attempt.png`,
 `p3-03-submissions.png`, `p3-04-attempt-detail.png`, `p3-05-attempt-left-nav.png`,
 `p3-06-attempt-mobile.png`.
 
@@ -460,7 +460,7 @@ Phase 4 adds:
 
 `p4-01-quiz-removed-undo.png`, `p4-02-attempt-flagged.png`, `p4-03-timer-dial.png`.
 
-`p2-06-quiz-list.png`, `p3-01-quiz-list-two-quizzes.png`, `p3-02-quiz-list-after-attempt.png`,
+`p2-06-quiz-list.png`, `p3-01-quiz-list-before-attempt.png`, `p3-02-quiz-list-after-attempt.png`,
 `p3-03-submissions.png`, `p3-05-attempt-left-nav.png` and `p3-06-attempt-mobile.png` were
 re-shot for the new `×` controls, the single bookmark and the 22 px timer dial.
 `p2-08-attempt.png` and `p2-09-submit.png` were refreshed for the same attempt-chrome changes.
